@@ -5,6 +5,9 @@
     "scheme": "sinkak",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "android": { "package": "mx.sinkak.app" }
+    "android": {
+      "package": "mx.sinkak.app",
+      "blockedPermissions": ["android.permission.WRITE_CONTACTS"]
+    }
   }
 }

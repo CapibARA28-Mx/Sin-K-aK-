@@ -9,6 +9,7 @@ import { ComunicacionScreen } from '../features/comunicacion/ComunicacionScreen'
 import { AlimentosScreen } from '../features/alimentos/AlimentosScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { theme } from '../theme';
+import { PrototypeProvider } from '../state/PrototypeContext';
 import type { ModuleId } from '../types/module';
 
 export default function App() {
@@ -26,7 +27,7 @@ export default function App() {
     return () => subscription.remove();
   }, [screen, sidebarOpen]);
 
-  return <SafeAreaProvider><SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+  return <SafeAreaProvider><PrototypeProvider><SafeAreaView style={styles.root} edges={['top', 'bottom']}>
     <StatusBar barStyle="light-content" />
     <View style={styles.header}>
       <Pressable onPress={() => setSidebarOpen(true)} accessibilityRole="button" accessibilityLabel="Abrir menú" style={styles.menuButton}><Text style={styles.menuIcon}>☰</Text></Pressable>
@@ -41,7 +42,7 @@ export default function App() {
       {screen === 'reportes' && <ReportesScreen onBack={onBack} />}
     </ScrollView>
     {sidebarOpen && <Sidebar current={screen} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} />}
-  </SafeAreaView></SafeAreaProvider>;
+  </SafeAreaView></PrototypeProvider></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({

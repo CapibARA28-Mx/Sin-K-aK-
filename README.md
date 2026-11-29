@@ -21,3 +21,11 @@ npm run start
 ```
 
 El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `CONTEXTO/Diseño.fig`.
+
+## Módulos de esta fase
+
+- **Comunicación:** contactos prioritarios, selección de un contacto de la agenda de Android, acceso al marcador, borrador de SMS y opción de compartir un mensaje.
+- **Salud:** fichas de necesidades del hogar, equipos médicos eléctricos y acceso al marcador de emergencias. Ofrece orientación general, sin diagnósticos ni tratamientos.
+- **Seguridad:** recomendaciones para antes, durante y después de un apagón, más una lista de preparación.
+
+Los datos de estos módulos permanecen en memoria mientras la aplicación está abierta. Se perderán al reiniciarla hasta que se implemente la etapa de almacenamiento. Las llamadas y los SMS se abren en las aplicaciones del teléfono y requieren que el usuario los confirme.
