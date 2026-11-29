@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Sin K'ak'",
+    "slug": "sin-kak",
+    "scheme": "sinkak",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": { "package": "mx.sinkak.app" }
+  }
+}
