@@ -7,7 +7,12 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "mx.sinkak.app",
-      "blockedPermissions": ["android.permission.WRITE_CONTACTS"]
-    }
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }

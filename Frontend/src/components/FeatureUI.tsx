@@ -15,9 +15,9 @@ export function Panel({ title, children }: { title?: string; children: ReactNode
   return <View style={styles.panel}>{title && <Text style={styles.panelTitle}>{title}</Text>}{children}</View>;
 }
 
-export function Field({ label, value, onChangeText, placeholder, multiline, keyboardType }: {
+export function Field({ label, value, onChangeText, placeholder, multiline, keyboardType, maxLength }: {
   label: string; value: string; onChangeText: (value: string) => void; placeholder?: string;
-  multiline?: boolean; keyboardType?: 'default' | 'phone-pad';
+  multiline?: boolean; keyboardType?: 'default' | 'phone-pad'; maxLength?: number;
 }) {
   return <View style={styles.field}>
     <Text style={styles.fieldLabel}>{label}</Text>
@@ -25,6 +25,7 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
       accessibilityLabel={label}
       style={[styles.input, multiline && styles.multiline]}
       value={value}
+      maxLength={maxLength}
       onChangeText={onChangeText}
       placeholder={placeholder}
       placeholderTextColor={theme.colors.textMuted}
