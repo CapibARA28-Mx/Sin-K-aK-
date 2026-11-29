@@ -1,0 +1,10 @@
+/CONTEXTO/
+/Frontend/node_modules/
+/Frontend/.expo/
+/Frontend/dist/
+/Frontend/.expo-export-check/
+/Backend/.venv/
+__pycache__/
+.env
+.env.*
+!.env.example
