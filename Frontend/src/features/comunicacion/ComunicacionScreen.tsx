@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Alert, Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Contact, requestPermissionsAsync } from 'expo-contacts';
 import { Action, FeatureHeader, Field, Note, Panel, featureStyles } from '../../components/FeatureUI';
 import { newId, usePrototypeData } from '../../state/PrototypeContext';
 import { theme } from '../../theme';
+import { PhoneNumberField } from './CountryCodePicker';
+import { normalizePhoneNumber, splitPhoneNumber, toWhatsAppNumber } from './phoneNumber';
 
 const templates = [
   { label: 'Estoy bien', text: 'Hola, hubo un apagón en mi zona. Estoy bien. Te avisaré cuando tenga más información.' },
@@ -12,28 +14,35 @@ const templates = [
 ];
 
 export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
-  const { contacts, setContacts, messageDraft, setMessageDraft, meetingPlace, setMeetingPlace } = usePrototypeData();
+  const { contacts, setContacts, contactsLoaded, messageDraft, setMessageDraft, meetingPlace, setMeetingPlace } = usePrototypeData();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [relationship, setRelationship] = useState('');
+  const [manualCountryCode, setManualCountryCode] = useState('+52');
+  const [importCountryCode, setImportCountryCode] = useState('+52');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [phoneContact, setPhoneContact] = useState<{ name: string; phone: string } | null>(null);
-  const [phoneOptions, setPhoneOptions] = useState<{ name: string; phone: string }[]>([]);
-  const selected = phoneContact ?? contacts.find(contact => contact.id === selectedId);
+  const [saveOptions, setSaveOptions] = useState<{ name: string; phone: string }[]>([]);
+  const [saveChoice, setSaveChoice] = useState<string | null>(null);
+  const [importNumber, setImportNumber] = useState('');
+  const selected = contacts.find(contact => contact.id === selectedId);
 
   function clearForm() {
-    setName(''); setPhone(''); setRelationship(''); setEditingId(null); setShowForm(false);
+    setName(''); setPhone(''); setRelationship(''); setManualCountryCode('+52'); setEditingId(null); setShowForm(false);
   }
 
   function saveContact() {
-    const digits = phone.replace(/[^0-9]/g, '');
-    if (!name.trim() || digits.length < 8 || digits.length > 15) {
-      Alert.alert('Revisa el contacto', 'Escribe un nombre y un teléfono de 8 a 15 dígitos.');
+    const fullNumber = normalizePhoneNumber(phone, manualCountryCode);
+    if (!name.trim() || !fullNumber) {
+      Alert.alert('Revisa el contacto', 'Escribe un nombre y un número válido con el código de país correcto.');
       return;
     }
-    const contact = { id: editingId ?? newId(), name: name.trim(), phone: digits, relationship: relationship.trim() };
+    if (contacts.some(item => item.id !== editingId && normalizePhoneNumber(item.phone, '+52') === fullNumber)) {
+      Alert.alert('Ya está en tu lista', 'Ese número ya figura entre tus contactos prioritarios.');
+      return;
+    }
+    const contact = { id: editingId ?? newId(), name: name.trim(), phone: fullNumber, relationship: relationship.trim() };
     setContacts(current => editingId ? current.map(item => item.id === editingId ? contact : item) : [...current, contact]);
     clearForm();
   }
@@ -41,7 +50,9 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
   function editContact(id: string) {
     const contact = contacts.find(item => item.id === id);
     if (!contact) return;
-    setEditingId(id); setName(contact.name); setPhone(contact.phone); setRelationship(contact.relationship); setShowForm(true);
+    const parts = splitPhoneNumber(contact.phone);
+    setEditingId(id); setName(contact.name); setPhone(parts.national); setManualCountryCode(parts.code);
+    setRelationship(contact.relationship); setShowForm(true);
   }
 
   function removeContact(id: string) {
@@ -79,38 +90,85 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
         Alert.alert('Sin número', 'Este contacto no tiene un número de teléfono. Elige otro.');
         return;
       }
-      setSelectedId(null);
-      setPhoneOptions(choices.length > 1 ? choices : []);
-      setPhoneContact(choices.length === 1 ? choices[0] : null);
+      const parts = splitPhoneNumber(choices[0].phone);
+      setImportCountryCode(parts.code);
+      setImportNumber(parts.national);
+      setSaveOptions(choices);
+      setSaveChoice(choices[0].phone);
     } catch {
       Alert.alert('No se pudieron abrir los contactos', 'Revisa el permiso de contactos e inténtalo de nuevo.');
     }
   }
 
+  function saveFromPhone() {
+    const choice = saveOptions.find(option => option.phone === saveChoice);
+    if (!choice) return;
+    const normalizedPhone = normalizePhoneNumber(importNumber, importCountryCode);
+    if (!normalizedPhone) {
+      Alert.alert('Revisa el número', 'Elige el código de país correcto y verifica el número antes de guardarlo.');
+      return;
+    }
+    if (contacts.some(contact => normalizePhoneNumber(contact.phone, '+52') === normalizedPhone)) {
+      Alert.alert('Ya está en tu lista', 'Ese número ya figura entre tus contactos prioritarios.');
+      return;
+    }
+    const id = newId();
+    setContacts(current => [...current, { id, name: choice.name, phone: normalizedPhone, relationship: '' }]);
+    setSelectedId(id);
+    setSaveOptions([]);
+    setSaveChoice(null);
+    setImportNumber('');
+    setImportCountryCode('+52');
+  }
+
   const preparedMessage = meetingPlace.trim() ? `${messageDraft.trim()} Punto acordado: ${meetingPlace.trim()}.` : messageDraft.trim();
-  const smsNumber = selected?.phone.replace(/[^0-9+]/g, '') ?? '';
+  const smsNumber = selected ? normalizePhoneNumber(selected.phone, '+52') : null;
+  const whatsAppNumber = smsNumber ? toWhatsAppNumber(smsNumber) : null;
 
   return <View>
     <FeatureHeader label="Preparación" title="Comunicación" description="Organiza tus contactos y prepara un mensaje claro para cuando necesites comunicarte." onBack={onBack} />
 
     <Panel title={`Contactos prioritarios (${contacts.length})`}>
-      {contacts.length === 0 && <Text style={featureStyles.muted}>Agrega a una persona de confianza para tener su número a la mano.</Text>}
+      {!contactsLoaded && <Text style={featureStyles.muted}>Cargando contactos guardados...</Text>}
+      {contactsLoaded && contacts.length === 0 && <Text style={featureStyles.muted}>Elige a una persona de tu agenda para tener su número a la mano.</Text>}
       {contacts.map(contact => <View key={contact.id} style={styles.contact}>
         <View style={styles.contactHeading}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{contact.name.charAt(0).toUpperCase()}</Text></View>
           <View style={styles.contactInfo}><Text style={styles.name}>{contact.name}</Text><Text style={featureStyles.muted}>{contact.relationship || 'Contacto prioritario'} · {contact.phone}</Text></View>
         </View>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => openPhone(`tel:${contact.phone}`)}><Text style={styles.link}>Llamar</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => openPhone(`tel:${normalizePhoneNumber(contact.phone, '+52') ?? contact.phone}`)}><Text style={styles.link}>Llamar</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => editContact(contact.id)}><Text style={styles.link}>Editar</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => removeContact(contact.id)}><Text style={styles.remove}>Quitar</Text></Pressable>
         </View>
       </View>)}
-      {!showForm && <Action label="+ Agregar contacto" onPress={() => setShowForm(true)} variant="secondary" />}
+      <Action label="+ Agregar contacto del teléfono" onPress={pickPhoneContact} disabled={!contactsLoaded} />
+      {saveOptions.length > 0 && <View style={styles.form}>
+        <Text style={styles.recipientLabel}>Número de {saveOptions[0].name}</Text>
+        {saveOptions.map((option, index) => <Pressable
+          key={`${option.phone}-${index}`}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: saveChoice === option.phone }}
+          onPress={() => {
+            const parts = splitPhoneNumber(option.phone);
+            setSaveChoice(option.phone);
+            setImportCountryCode(parts.code);
+            setImportNumber(parts.national);
+          }}
+          style={[styles.recipient, saveChoice === option.phone && styles.recipientSelected]}
+        >
+          <View style={[styles.radio, saveChoice === option.phone && styles.radioSelected]} />
+          <Text style={styles.name}>{splitPhoneNumber(option.phone).national}</Text>
+        </Pressable>)}
+        {saveChoice && <PhoneNumberField label="Número para guardar" number={importNumber} onNumberChange={setImportNumber} countryCode={importCountryCode} onCountryCodeChange={setImportCountryCode} />}
+        <Action label="Guardar en la aplicación" onPress={saveFromPhone} disabled={!saveChoice} />
+        <Action label="Cancelar" variant="secondary" onPress={() => { setSaveOptions([]); setSaveChoice(null); setImportNumber(''); setImportCountryCode('+52'); }} />
+      </View>}
+      {!showForm && <Action label="Agregar manualmente" onPress={() => setShowForm(true)} variant="secondary" disabled={!contactsLoaded} />}
       {showForm && <View style={styles.form}>
         <Text style={featureStyles.sectionTitle}>{editingId ? 'Editar contacto' : 'Nuevo contacto'}</Text>
         <Field label="Nombre *" value={name} onChangeText={setName} placeholder="Nombre de la persona" />
-        <Field label="Teléfono *" value={phone} onChangeText={setPhone} placeholder="Número con lada" keyboardType="phone-pad" />
+        <PhoneNumberField label="Teléfono *" number={phone} onNumberChange={setPhone} countryCode={manualCountryCode} onCountryCodeChange={setManualCountryCode} />
         <Field label="Relación" value={relationship} onChangeText={setRelationship} placeholder="Familiar, vecino, amistad..." />
         <Action label={editingId ? 'Guardar cambios' : 'Guardar contacto'} onPress={saveContact} />
         <Action label="Cancelar" onPress={clearForm} variant="secondary" />
@@ -122,33 +180,24 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.templates}>{templates.map(template => <Pressable key={template.label} onPress={() => setMessageDraft(template.text)} style={styles.template}><Text style={styles.templateText}>{template.label}</Text></Pressable>)}</View>
       <Field label="Mensaje" value={messageDraft} onChangeText={setMessageDraft} multiline />
       <Field label="Punto de encuentro (opcional)" value={meetingPlace} onChangeText={setMeetingPlace} placeholder="Lugar acordado" />
-      <Text style={styles.recipientLabel}>Destinatario del SMS</Text>
-      <Action label="Elegir de los contactos del teléfono" onPress={pickPhoneContact} variant="secondary" />
-      {phoneOptions.length > 0 && <Text style={styles.recipientLabel}>Elige un número de {phoneOptions[0].name}</Text>}
-      {phoneOptions.map((option, index) => <Pressable
-        key={`${option.phone}-${index}`}
-        accessibilityRole="radio"
-        accessibilityState={{ selected: phoneContact?.phone === option.phone }}
-        onPress={() => { setPhoneContact(option); setPhoneOptions([]); }}
-        style={styles.recipient}
-      ><Text style={styles.name}>{option.phone}</Text></Pressable>)}
-      {phoneContact && <Text style={[featureStyles.muted, styles.intro]}>Elegido del teléfono: {phoneContact.name} · {phoneContact.phone}</Text>}
-      {contacts.length > 0 && <Text style={styles.recipientLabel}>O elige uno de tus contactos prioritarios</Text>}
+      <Text style={styles.recipientLabel}>Elige un contacto guardado en la aplicación</Text>
+      {contacts.length === 0 && <Text style={[featureStyles.muted, styles.intro]}>Agrega un contacto arriba para enviarle un mensaje.</Text>}
       {contacts.map(contact => <Pressable
         key={contact.id}
         accessibilityRole="radio"
         accessibilityState={{ selected: selectedId === contact.id }}
-        onPress={() => { setSelectedId(contact.id); setPhoneContact(null); setPhoneOptions([]); }}
+        onPress={() => setSelectedId(contact.id)}
         style={[styles.recipient, selectedId === contact.id && styles.recipientSelected]}
       >
         <View style={[styles.radio, selectedId === contact.id && styles.radioSelected]} />
         <View style={styles.contactInfo}><Text style={styles.name}>{contact.name}</Text><Text style={featureStyles.muted}>{contact.phone}</Text></View>
       </Pressable>)}
+      {selected && <Text style={[featureStyles.muted, styles.intro]}>{smsNumber ? `SMS para ${selected.name}: ${smsNumber}` : 'Revisa el número o el código de país antes de abrir SMS.'}</Text>}
       <Action label="Abrir SMS" disabled={!smsNumber || !preparedMessage} onPress={() => openPhone(`sms:${smsNumber}?body=${encodeURIComponent(preparedMessage)}`)} />
-      <Action label="Compartir mensaje" disabled={!preparedMessage} variant="secondary" onPress={() => Share.share({ message: preparedMessage }).catch(() => Alert.alert('No se pudo compartir', 'Inténtalo de nuevo.'))} />
+      <Action label="Abrir WhatsApp" disabled={!whatsAppNumber || !preparedMessage} variant="secondary" onPress={() => openPhone(`https://wa.me/${whatsAppNumber}?text=${encodeURIComponent(preparedMessage)}`)} />
     </Panel>
 
-    <Note tone="alert">SMS y llamadas dependen de la cobertura y del teléfono. La app prepara el mensaje; tú decides si lo envías.</Note>
+    <Note tone="alert">SMS y llamadas dependen de la cobertura; WhatsApp requiere internet y que el destinatario tenga una cuenta. Tú decides si envías el mensaje.</Note>
   </View>;
 }
 
