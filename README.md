@@ -20,4 +20,4 @@ npm install
 npm run start
 ```
 
-El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `CONTEXTO/Diseño.fig`.
+El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `Diseño.fig`.
