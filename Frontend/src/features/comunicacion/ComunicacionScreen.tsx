@@ -12,6 +12,8 @@ const templates = [
   { label: 'Necesito apoyo', text: 'Hola, hubo un apagón en mi zona y necesito apoyo. ¿Puedes comunicarte conmigo cuando recibas este mensaje?' },
   { label: 'Punto de encuentro', text: 'Hola, hubo un apagón. Si no podemos comunicarnos, nos encontramos en el lugar que acordamos.' }
 ];
+const VISIBLE_CONTACTS = 3;
+const MAX_PRIORITY_CONTACTS = 5;
 
 export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
   const { contacts, setContacts, contactsLoaded, messageDraft, setMessageDraft, meetingPlace, setMeetingPlace } = usePrototypeData();
@@ -26,13 +28,20 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
   const [saveOptions, setSaveOptions] = useState<{ name: string; phone: string }[]>([]);
   const [saveChoice, setSaveChoice] = useState<string | null>(null);
   const [importNumber, setImportNumber] = useState('');
+  const [showAllContacts, setShowAllContacts] = useState(false);
   const selected = contacts.find(contact => contact.id === selectedId);
+  const isAtContactLimit = contacts.length >= MAX_PRIORITY_CONTACTS;
+  const visibleContacts = showAllContacts ? contacts : contacts.slice(0, VISIBLE_CONTACTS);
 
   function clearForm() {
     setName(''); setPhone(''); setRelationship(''); setManualCountryCode('+52'); setEditingId(null); setShowForm(false);
   }
 
   function saveContact() {
+    if (!editingId && isAtContactLimit) {
+      Alert.alert('Lista completa', 'Puedes guardar hasta 5 contactos prioritarios. Quita uno para agregar otro.');
+      return;
+    }
     const fullNumber = normalizePhoneNumber(phone, manualCountryCode);
     if (!name.trim() || !fullNumber) {
       Alert.alert('Revisa el contacto', 'Escribe un nombre y un número válido con el código de país correcto.');
@@ -43,7 +52,9 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
       return;
     }
     const contact = { id: editingId ?? newId(), name: name.trim(), phone: fullNumber, relationship: relationship.trim() };
-    setContacts(current => editingId ? current.map(item => item.id === editingId ? contact : item) : [...current, contact]);
+    setContacts(current => editingId
+      ? current.map(item => item.id === editingId ? contact : item)
+      : current.length < MAX_PRIORITY_CONTACTS ? [...current, contact] : current);
     clearForm();
   }
 
@@ -101,6 +112,10 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
   }
 
   function saveFromPhone() {
+    if (isAtContactLimit) {
+      Alert.alert('Lista completa', 'Puedes guardar hasta 5 contactos prioritarios. Quita uno para agregar otro.');
+      return;
+    }
     const choice = saveOptions.find(option => option.phone === saveChoice);
     if (!choice) return;
     const normalizedPhone = normalizePhoneNumber(importNumber, importCountryCode);
@@ -113,7 +128,9 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
       return;
     }
     const id = newId();
-    setContacts(current => [...current, { id, name: choice.name, phone: normalizedPhone, relationship: '' }]);
+    setContacts(current => current.length < MAX_PRIORITY_CONTACTS
+      ? [...current, { id, name: choice.name, phone: normalizedPhone, relationship: '' }]
+      : current);
     setSelectedId(id);
     setSaveOptions([]);
     setSaveChoice(null);
@@ -128,21 +145,35 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
   return <View>
     <FeatureHeader label="Preparación" title="Comunicación" description="Organiza tus contactos y prepara un mensaje claro para cuando necesites comunicarte." onBack={onBack} />
 
-    <Panel title={`Contactos prioritarios (${contacts.length})`}>
+    <Panel title={`Contactos prioritarios (${contacts.length}/${MAX_PRIORITY_CONTACTS})`}>
       {!contactsLoaded && <Text style={featureStyles.muted}>Cargando contactos guardados...</Text>}
       {contactsLoaded && contacts.length === 0 && <Text style={featureStyles.muted}>Elige a una persona de tu agenda para tener su número a la mano.</Text>}
-      {contacts.map(contact => <View key={contact.id} style={styles.contact}>
+      {visibleContacts.map(contact => <View key={contact.id} style={styles.contact}>
         <View style={styles.contactHeading}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{contact.name.charAt(0).toUpperCase()}</Text></View>
           <View style={styles.contactInfo}><Text style={styles.name}>{contact.name}</Text><Text style={featureStyles.muted}>{contact.relationship || 'Contacto prioritario'} · {contact.phone}</Text></View>
         </View>
-        <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => openPhone(`tel:${normalizePhoneNumber(contact.phone, '+52') ?? contact.phone}`)}><Text style={styles.link}>Llamar</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => editContact(contact.id)}><Text style={styles.link}>Editar</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => removeContact(contact.id)}><Text style={styles.remove}>Quitar</Text></Pressable>
+        <View style={styles.contactActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Llamar a ${contact.name}`} style={styles.callButton} onPress={() => openPhone(`tel:${normalizePhoneNumber(contact.phone, '+52') ?? contact.phone}`)}>
+            <Text style={styles.callText}>Llamar</Text>
+          </Pressable>
+          <View style={styles.secondaryActions}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Editar a ${contact.name}`} style={styles.editButton} onPress={() => editContact(contact.id)}>
+              <Text style={styles.editText}>Editar</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Quitar a ${contact.name}`} style={styles.removeButton} onPress={() => removeContact(contact.id)}>
+              <Text style={styles.removeText}>Quitar</Text>
+            </Pressable>
+          </View>
         </View>
       </View>)}
-      <Action label="+ Agregar contacto del teléfono" onPress={pickPhoneContact} disabled={!contactsLoaded} />
+      {contacts.length > VISIBLE_CONTACTS && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAllContacts }} onPress={() => setShowAllContacts(current => !current)} style={styles.showContactsButton}>
+        <Text style={styles.showContactsText}>{showAllContacts ? 'Ver menos' : `Ver ${contacts.length - VISIBLE_CONTACTS} más`}</Text>
+      </Pressable>}
+      <View style={styles.addContacts}>
+        {isAtContactLimit && <Text style={styles.limitText}>Ya tienes 5 contactos prioritarios. Quita uno si necesitas agregar otro.</Text>}
+        <Action label="+ Agregar contacto del teléfono" onPress={pickPhoneContact} disabled={!contactsLoaded || isAtContactLimit} />
+      </View>
       {saveOptions.length > 0 && <View style={styles.form}>
         <Text style={styles.recipientLabel}>Número de {saveOptions[0].name}</Text>
         {saveOptions.map((option, index) => <Pressable
@@ -164,7 +195,7 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
         <Action label="Guardar en la aplicación" onPress={saveFromPhone} disabled={!saveChoice} />
         <Action label="Cancelar" variant="secondary" onPress={() => { setSaveOptions([]); setSaveChoice(null); setImportNumber(''); setImportCountryCode('+52'); }} />
       </View>}
-      {!showForm && <Action label="Agregar manualmente" onPress={() => setShowForm(true)} variant="secondary" disabled={!contactsLoaded} />}
+      {!showForm && <Action label="Agregar manualmente" onPress={() => setShowForm(true)} variant="secondary" disabled={!contactsLoaded || isAtContactLimit} />}
       {showForm && <View style={styles.form}>
         <Text style={featureStyles.sectionTitle}>{editingId ? 'Editar contacto' : 'Nuevo contacto'}</Text>
         <Field label="Nombre *" value={name} onChangeText={setName} placeholder="Nombre de la persona" />
@@ -202,15 +233,24 @@ export function ComunicacionScreen({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  contact: { borderTopColor: theme.colors.border, borderTopWidth: 1, paddingTop: theme.spacing.md, marginTop: theme.spacing.md },
+  contact: { backgroundColor: theme.colors.background, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.md, padding: theme.spacing.md, marginBottom: theme.spacing.md },
   contactHeading: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.communication, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: theme.colors.navy, fontWeight: '700' },
   contactInfo: { flex: 1 },
   name: { color: theme.colors.text, fontSize: theme.typography.body, fontWeight: '700' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.md, marginTop: theme.spacing.md, marginBottom: theme.spacing.sm },
-  link: { color: theme.colors.navySelected, fontWeight: '700' },
-  remove: { color: '#8A2626', fontWeight: '700' },
+  contactActions: { marginTop: theme.spacing.md },
+  callButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.navy, borderRadius: theme.radius.sm },
+  callText: { color: theme.colors.surface, fontSize: theme.typography.body, fontWeight: '700' },
+  secondaryActions: { flexDirection: 'row', gap: theme.spacing.md, marginTop: theme.spacing.sm },
+  editButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.lavender, borderRadius: theme.radius.sm },
+  editText: { color: theme.colors.navy, fontSize: theme.typography.body, fontWeight: '700' },
+  removeButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FCE7E7', borderRadius: theme.radius.sm },
+  removeText: { color: '#8A2626', fontSize: theme.typography.body, fontWeight: '700' },
+  addContacts: { borderTopColor: theme.colors.border, borderTopWidth: 1, paddingTop: theme.spacing.lg, marginTop: theme.spacing.sm },
+  showContactsButton: { alignSelf: 'center', backgroundColor: theme.colors.lavender, borderRadius: theme.radius.lg, minHeight: 40, paddingHorizontal: theme.spacing.md, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.sm },
+  showContactsText: { color: theme.colors.navy, fontSize: theme.typography.body, fontWeight: '700' },
+  limitText: { color: theme.colors.textMuted, fontSize: theme.typography.body, lineHeight: 21, marginBottom: theme.spacing.md },
   form: { marginTop: theme.spacing.md },
   intro: { marginBottom: theme.spacing.md },
   templates: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
