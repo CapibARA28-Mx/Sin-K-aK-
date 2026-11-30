@@ -13,30 +13,40 @@ import { FoodItemCard } from './FoodItemCard';
 
 type PriorityFilter = 'todas' | FoodPriority;
 
-export function FoodInventorySection() {
-  const [items, setItems] = useState<HouseholdFoodItem[]>([]);
+type Props = {
+  items: HouseholdFoodItem[];
+  outageActive: boolean;
+  outageElapsedSeconds: number;
+  onAddItem: (item: HouseholdFoodItem) => void;
+  onToggleReviewed: (id: string) => void;
+  onRemoveItem: (id: string) => void;
+};
+
+export function FoodInventorySection({
+  items,
+  outageActive,
+  outageElapsedSeconds,
+  onAddItem,
+  onToggleReviewed,
+  onRemoveItem
+}: Props) {
   const [filter, setFilter] = useState<PriorityFilter>('todas');
   const [modalVisible, setModalVisible] = useState(false);
-
-  const handleAddItem = (newItem: HouseholdFoodItem) => {
-    setItems(prev => [newItem, ...prev]);
-  };
-
-  const handleToggleReviewed = (id: string) => {
-    setItems(prev =>
-      prev.map(item => (item.id === id ? { ...item, reviewed: !item.reviewed } : item))
-    );
-  };
-
-  const handleRemoveItem = (id: string) => {
-    setItems(prev => prev.filter(item => item.id !== id));
-  };
 
   const filteredItems =
     filter === 'todas' ? items : items.filter(item => item.priority === filter);
 
   return (
     <View>
+      {outageActive && items.length > 0 && (
+        <View style={styles.outageNotice}>
+          <Text style={styles.outageNoticeTitle}>Cálculo en modo apagón</Text>
+          <Text style={styles.outageNoticeText}>
+            Las barras muestran el margen guía sin energía (en horas), tomando en cuenta cuántos días llevaba cada alimento antes de irse la luz.
+          </Text>
+        </View>
+      )}
+
       {items.length === 0 ? (
         <View style={styles.emptyHero}>
           <View style={styles.emptyIconCircle}>
@@ -95,8 +105,10 @@ export function FoodInventorySection() {
               <FoodItemCard
                 key={item.id}
                 item={item}
-                onToggleReviewed={handleToggleReviewed}
-                onRemove={handleRemoveItem}
+                outageActive={outageActive}
+                outageElapsedSeconds={outageElapsedSeconds}
+                onToggleReviewed={onToggleReviewed}
+                onRemove={onRemoveItem}
               />
             ))
           )}
@@ -106,13 +118,32 @@ export function FoodInventorySection() {
       <AddFoodModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
-        onSave={handleAddItem}
+        onSave={onAddItem}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  outageNotice: {
+    backgroundColor: theme.colors.food,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.warning,
+    marginBottom: theme.spacing.md
+  },
+  outageNoticeTitle: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  outageNoticeText: {
+    color: theme.colors.text,
+    fontSize: theme.typography.caption + 1,
+    lineHeight: 18,
+    marginTop: 2
+  },
   emptyHero: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,

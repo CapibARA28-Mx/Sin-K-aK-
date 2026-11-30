@@ -1,12 +1,31 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { HouseholdFoodItem } from '../../mocks/alimentos';
 import { theme } from '../../theme';
 import { FoodGuideList } from './components/FoodGuideList';
 import { FoodInventorySection } from './components/FoodInventorySection';
 
 type AlimentosTab = 'guia' | 'inventario';
 
-export function AlimentosScreen({ onBack }: { onBack: () => void }) {
+type Props = {
+  onBack: () => void;
+  items: HouseholdFoodItem[];
+  outageActive: boolean;
+  outageElapsedSeconds: number;
+  onAddItem: (item: HouseholdFoodItem) => void;
+  onToggleReviewed: (id: string) => void;
+  onRemoveItem: (id: string) => void;
+};
+
+export function AlimentosScreen({
+  onBack,
+  items,
+  outageActive,
+  outageElapsedSeconds,
+  onAddItem,
+  onToggleReviewed,
+  onRemoveItem
+}: Props) {
   const [activeTab, setActiveTab] = useState<AlimentosTab>('inventario');
 
   return (
@@ -46,7 +65,18 @@ export function AlimentosScreen({ onBack }: { onBack: () => void }) {
         </Pressable>
       </View>
 
-      {activeTab === 'inventario' ? <FoodInventorySection /> : <FoodGuideList />}
+      {activeTab === 'inventario' ? (
+        <FoodInventorySection
+          items={items}
+          outageActive={outageActive}
+          outageElapsedSeconds={outageElapsedSeconds}
+          onAddItem={onAddItem}
+          onToggleReviewed={onToggleReviewed}
+          onRemoveItem={onRemoveItem}
+        />
+      ) : (
+        <FoodGuideList />
+      )}
     </View>
   );
 }
