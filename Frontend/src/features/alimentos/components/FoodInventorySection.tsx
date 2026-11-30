@@ -4,7 +4,6 @@ import { ActionButton } from '../../../components/ActionButton';
 import { StatusBadge } from '../../../components/StatusBadge';
 import {
   foodPriorityMeta,
-  initialHouseholdFoods,
   type FoodPriority,
   type FoodStorage,
   type HouseholdFoodItem
@@ -17,7 +16,7 @@ const priorityOptions: FoodPriority[] = ['alta', 'media', 'baja'];
 const storageOptions: FoodStorage[] = ['Refrigerador', 'Congelador'];
 
 export function FoodInventorySection() {
-  const [items, setItems] = useState<HouseholdFoodItem[]>(initialHouseholdFoods);
+  const [items, setItems] = useState<HouseholdFoodItem[]>([]);
   const [filter, setFilter] = useState<PriorityFilter>('todas');
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
@@ -140,7 +139,11 @@ export function FoodInventorySection() {
 
       {filteredItems.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>No hay alimentos en esta prioridad.</Text>
+          <Text style={styles.emptyText}>
+            {items.length === 0
+              ? 'Aún no has registrado alimentos. Agrega arriba los perecederos de tu hogar para organizarlos por prioridad.'
+              : 'No hay alimentos registrados en esta prioridad.'}
+          </Text>
         </View>
       ) : (
         filteredItems.map(item => {
