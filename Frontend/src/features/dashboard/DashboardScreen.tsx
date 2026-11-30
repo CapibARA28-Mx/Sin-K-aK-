@@ -1,14 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { StatusBadge } from '../../components/StatusBadge';
+import { StyleSheet, Text, View } from 'react-native';
 import {
-  dashboardQuickActions,
   dashboardStatusMap,
   type HomeStatusMode
 } from '../../mocks/dashboard';
 import { theme } from '../../theme';
 import type { ModuleId } from '../../types/module';
 import { AssistantCard } from './components/AssistantCard';
-import { ModuleRingsSection } from './components/ModuleRingsSection';
+import {
+  ModuleRingsSection,
+  type TrackedModuleId
+} from './components/ModuleRingsSection';
 import { StatusHeader } from './components/StatusHeader';
 
 type Props = {
@@ -16,6 +17,8 @@ type Props = {
   mode: HomeStatusMode;
   outageStartedAt: Date | null;
   elapsedSeconds: number;
+  reviewedModules: Record<TrackedModuleId, boolean>;
+  onToggleReviewed: (id: TrackedModuleId) => void;
   onToggleMode: () => void;
 };
 
@@ -24,6 +27,8 @@ export function DashboardScreen({
   mode,
   outageStartedAt,
   elapsedSeconds,
+  reviewedModules,
+  onToggleReviewed,
   onToggleMode
 }: Props) {
   const statusConfig = dashboardStatusMap[mode];
@@ -43,24 +48,12 @@ export function DashboardScreen({
         elapsedSeconds={elapsedSeconds}
       />
 
-      <ModuleRingsSection mode={mode} onNavigate={onNavigate} />
-
-      <Text style={styles.section}>Accesos rápidos</Text>
-      <View style={styles.quickList}>
-        {dashboardQuickActions.map(item => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="button"
-            onPress={() => onNavigate(item.target)}
-            style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
-          >
-            <StatusBadge label={item.badge} tone={item.tone} />
-            <Text style={styles.quickTitle}>{item.title}</Text>
-            <Text style={styles.quickSubtitle}>{item.subtitle}</Text>
-            <Text style={styles.quickLink}>Abrir →</Text>
-          </Pressable>
-        ))}
-      </View>
+      <ModuleRingsSection
+        mode={mode}
+        reviewedModules={reviewedModules}
+        onToggleReviewed={onToggleReviewed}
+        onNavigate={onNavigate}
+      />
 
       <AssistantCard onNavigate={onNavigate} />
     </View>
@@ -88,43 +81,5 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.body,
     lineHeight: 21,
     marginTop: theme.spacing.xs
-  },
-  section: {
-    color: theme.colors.text,
-    fontSize: theme.typography.section,
-    fontWeight: '700',
-    marginBottom: theme.spacing.md
-  },
-  quickList: {
-    marginBottom: theme.spacing.lg,
-    gap: theme.spacing.sm
-  },
-  quickCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border
-  },
-  pressed: {
-    opacity: 0.85
-  },
-  quickTitle: {
-    color: theme.colors.text,
-    fontSize: theme.typography.body + 1,
-    fontWeight: '700',
-    marginTop: theme.spacing.sm
-  },
-  quickSubtitle: {
-    color: theme.colors.textMuted,
-    fontSize: theme.typography.body,
-    lineHeight: 20,
-    marginTop: theme.spacing.xs
-  },
-  quickLink: {
-    color: theme.colors.accentGreen,
-    fontSize: theme.typography.caption + 1,
-    fontWeight: '700',
-    marginTop: theme.spacing.sm
   }
 });
