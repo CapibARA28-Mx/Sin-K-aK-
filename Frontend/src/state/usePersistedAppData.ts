@@ -6,6 +6,11 @@ import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { HomeStatusMode } from '../mocks/dashboard';
 import type { OutageReportForm } from '../mocks/reportes';
 import type { TrackedModuleId } from '../features/dashboard/components/ModuleRingsSection';
+import {
+  syncCfeReportToSupabase,
+  syncHouseholdFoodsToSupabase,
+  syncOutageStateToSupabase
+} from '../services/supabaseSync';
 
 const STORAGE_KEY = '@sinkak/app-data/v1';
 const trackedModules: TrackedModuleId[] = ['salud', 'alimentos', 'seguridad', 'comunicacion', 'reportes'];
@@ -104,6 +109,14 @@ export function usePersistedAppData(): {
     const operation = saveQueue.current.then(() => AsyncStorage.setItem(STORAGE_KEY, serialized));
     saveQueue.current = operation.catch(() => {});
     operation.catch(() => Alert.alert('No se pudo guardar', 'Los cambios podrían perderse al cerrar la app.'));
+
+    const syncTimer = setTimeout(() => {
+      void syncOutageStateToSupabase(data.outageStartedAt, data.reviewedModules);
+      void syncHouseholdFoodsToSupabase(data.foodItems);
+      void syncCfeReportToSupabase(data.reportForm);
+    }, 800);
+
+    return () => clearTimeout(syncTimer);
   }, [data, loaded]);
 
   return {
