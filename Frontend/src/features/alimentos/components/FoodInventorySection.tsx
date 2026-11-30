@@ -1,16 +1,37 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View
+} from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
-import { StatusBadge } from '../../../components/StatusBadge';
 import {
   foodPriorityMeta,
   type FoodPriority,
   type FoodStorage,
   type HouseholdFoodItem
 } from '../../../mocks/alimentos';
+import {
+  calculateShelfLifeStats,
+  formatShortDate,
+  getSuggestedShelfLifeDays,
+  parseDDMMYYYY,
+  usdaFoodCatalog,
+  type FoodCatalogItem
+} from '../../../mocks/foodCatalog';
+import {
+  searchOpenFoodFacts,
+  type OpenFoodFactsProduct
+} from '../../../services/openFoodFacts';
 import { theme } from '../../../theme';
+import { FoodItemCard } from './FoodItemCard';
 
 type PriorityFilter = 'todas' | FoodPriority;
+type DateInputMode = 'dias' | 'fecha';
 
 const priorityOptions: FoodPriority[] = ['alta', 'media', 'baja'];
 const storageOptions: FoodStorage[] = ['Refrigerador', 'Congelador'];
@@ -18,30 +39,115 @@ const storageOptions: FoodStorage[] = ['Refrigerador', 'Congelador'];
 export function FoodInventorySection() {
   const [items, setItems] = useState<HouseholdFoodItem[]>([]);
   const [filter, setFilter] = useState<PriorityFilter>('todas');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlineResults, setOnlineResults] = useState<OpenFoodFactsProduct[]>([]);
+  const [searchingOnline, setSearchingOnline] = useState(false);
+  const [onlineMessage, setOnlineMessage] = useState('');
+
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [priority, setPriority] = useState<FoodPriority>('alta');
   const [storage, setStorage] = useState<FoodStorage>('Refrigerador');
+  const [shelfLifeDays, setShelfLifeDays] = useState('7');
+  const [dateMode, setDateMode] = useState<DateInputMode>('dias');
+  const [daysInStorage, setDaysInStorage] = useState('0');
+  const [purchaseDate, setPurchaseDate] = useState(() => formatShortDate(new Date()));
+  const [selectedCatalog, setSelectedCatalog] = useState<FoodCatalogItem | null>(null);
 
-  const filteredItems =
-    filter === 'todas' ? items : items.filter(item => item.priority === filter);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const catalogMatches = normalizedQuery
+    ? usdaFoodCatalog.filter(
+        entry =>
+          entry.name.toLowerCase().includes(normalizedQuery) ||
+          entry.category.toLowerCase().includes(normalizedQuery)
+      )
+    : usdaFoodCatalog.slice(0, 6);
+
+  const computeElapsedDays = (): number => {
+    if (dateMode === 'dias') {
+      const parsed = Number(daysInStorage);
+      return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
+    }
+    const parsedDate = parseDDMMYYYY(purchaseDate);
+    if (!parsedDate) return 0;
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const diffMs = todayStart.getTime() - parsedDate.getTime();
+    return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+  };
+
+  const parsedShelfDays = Math.max(1, Number(shelfLifeDays) || 7);
+  const previewStats = calculateShelfLifeStats(parsedShelfDays, computeElapsedDays());
+
+  const handleSelectCatalog = (entry: FoodCatalogItem) => {
+    setSelectedCatalog(entry);
+    setName(entry.name);
+    setPriority(entry.defaultPriority);
+    setImageUrl(entry.imageUrl);
+    setNote(entry.tip);
+    setShelfLifeDays(String(getSuggestedShelfLifeDays(entry, storage)));
+    setSearchQuery('');
+    setOnlineResults([]);
+    setOnlineMessage('');
+  };
+
+  const handleSelectOnline = (product: OpenFoodFactsProduct) => {
+    setSelectedCatalog(null);
+    setName(product.brand ? `${product.name} (${product.brand})` : product.name);
+    setImageUrl(product.imageUrl ?? '');
+    setSearchQuery('');
+    setOnlineResults([]);
+    setOnlineMessage('');
+  };
+
+  const handleStorageChange = (nextStorage: FoodStorage) => {
+    setStorage(nextStorage);
+    if (selectedCatalog) {
+      setShelfLifeDays(String(getSuggestedShelfLifeDays(selectedCatalog, nextStorage)));
+    }
+  };
+
+  const handleSearchOnline = async () => {
+    if (searchQuery.trim().length < 2) {
+      setOnlineMessage('Escribe al menos 2 letras para buscar en Open Food Facts.');
+      return;
+    }
+    setSearchingOnline(true);
+    setOnlineMessage('');
+    const results = await searchOpenFoodFacts(searchQuery);
+    setOnlineResults(results);
+    setSearchingOnline(false);
+    if (results.length === 0) {
+      setOnlineMessage('Sin resultados en línea (o sin conexión a internet). Usa el catálogo local o escribe tu alimento.');
+    }
+  };
 
   const handleAddItem = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
 
+    const elapsed = computeElapsedDays();
     const newItem: HouseholdFoodItem = {
       id: `food-${Date.now()}`,
       name: trimmed,
       storage,
       priority,
-      note: note.trim() || 'Revisar estado al restablecer el servicio.',
-      reviewed: false
+      note: note.trim(),
+      reviewed: false,
+      imageUrl: imageUrl.trim() || undefined,
+      shelfLifeDays: parsedShelfDays,
+      daysInStorage: elapsed,
+      purchaseDate: dateMode === 'fecha' ? purchaseDate.trim() : undefined
     };
 
     setItems(prev => [newItem, ...prev]);
     setName('');
     setNote('');
+    setImageUrl('');
+    setDaysInStorage('0');
+    setSelectedCatalog(null);
   };
 
   const handleToggleReviewed = (id: string) => {
@@ -54,19 +160,98 @@ export function FoodInventorySection() {
     setItems(prev => prev.filter(item => item.id !== id));
   };
 
+  const filteredItems =
+    filter === 'todas' ? items : items.filter(item => item.priority === filter);
+
   return (
     <View>
       <View style={styles.formCard}>
-        <Text style={styles.formTitle}>Registrar alimento del hogar</Text>
+        <Text style={styles.formTitle}>Buscar alimento con datos de caducidad</Text>
         <Text style={styles.formSubtitle}>
-          Clasifica los alimentos afectados por falta de refrigeración según su prioridad de revisión.
+          Elige del catálogo confiable (USDA FoodKeeper, funciona sin internet) o busca productos con imagen en Open Food Facts.
         </Text>
 
-        <Text style={styles.fieldLabel}>Nombre del alimento</Text>
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Buscar ej. leche, pollo, queso, yogur..."
+          placeholderTextColor={theme.colors.textMuted}
+          style={styles.input}
+        />
+
+        <View style={styles.onlineRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleSearchOnline}
+            style={styles.onlineButton}
+          >
+            <Text style={styles.onlineButtonText}>
+              {searchingOnline ? 'Buscando...' : 'Buscar en línea (Open Food Facts)'}
+            </Text>
+          </Pressable>
+          {searchingOnline && <ActivityIndicator size="small" color={theme.colors.navy} />}
+        </View>
+
+        {onlineMessage !== '' && <Text style={styles.onlineMsg}>{onlineMessage}</Text>}
+
+        {onlineResults.length > 0 && (
+          <View style={styles.resultsBlock}>
+            <Text style={styles.resultsLabel}>RESULTADOS EN LÍNEA</Text>
+            {onlineResults.map(product => (
+              <Pressable
+                key={product.id}
+                accessibilityRole="button"
+                onPress={() => handleSelectOnline(product)}
+                style={styles.catalogRow}
+              >
+                {product.imageUrl ? (
+                  <Image source={{ uri: product.imageUrl }} style={styles.catalogThumb} />
+                ) : (
+                  <View style={styles.catalogThumbPlaceholder} />
+                )}
+                <View style={styles.catalogInfo}>
+                  <Text style={styles.catalogName}>{product.name}</Text>
+                  <Text style={styles.catalogMeta}>{product.brand}</Text>
+                </View>
+                <Text style={styles.pickText}>Usar</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        <View style={styles.resultsBlock}>
+          <Text style={styles.resultsLabel}>
+            {normalizedQuery ? 'COINCIDENCIAS (USDA)' : 'ALIMENTOS COMUNES (USDA)'}
+          </Text>
+          {catalogMatches.map(entry => (
+            <Pressable
+              key={entry.id}
+              accessibilityRole="button"
+              onPress={() => handleSelectCatalog(entry)}
+              style={styles.catalogRow}
+            >
+              <Image source={{ uri: entry.imageUrl }} style={styles.catalogThumb} />
+              <View style={styles.catalogInfo}>
+                <Text style={styles.catalogName}>{entry.name}</Text>
+                <Text style={styles.catalogMeta}>
+                  {entry.category} · Refri: {entry.refrigeratorDays} d
+                  {entry.freezerDays > 0 ? ` · Cong: ${entry.freezerDays} d` : ''}
+                </Text>
+              </View>
+              <Text style={styles.pickText}>Elegir</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.divider} />
+
+        <Text style={styles.formTitle}>Registrar alimento del hogar</Text>
+
+        <Text style={styles.fieldLabel}>Nombre del alimento *</Text>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="Ej. Queso fresco, carne molida, leche..."
+          placeholder="Ej. Queso fresco, pollo, leche..."
           placeholderTextColor={theme.colors.textMuted}
           style={styles.input}
         />
@@ -77,7 +262,7 @@ export function FoodInventorySection() {
             <Pressable
               key={option}
               accessibilityRole="button"
-              onPress={() => setStorage(option)}
+              onPress={() => handleStorageChange(option)}
               style={[styles.chip, storage === option && styles.chipSelected]}
             >
               <Text style={[styles.chipText, storage === option && styles.chipTextSelected]}>
@@ -85,6 +270,71 @@ export function FoodInventorySection() {
               </Text>
             </Pressable>
           ))}
+        </View>
+
+        <View style={styles.row}>
+          <View style={styles.halfField}>
+            <Text style={styles.fieldLabel}>Durabilidad guía (días)</Text>
+            <TextInput
+              value={shelfLifeDays}
+              onChangeText={setShelfLifeDays}
+              keyboardType="number-pad"
+              placeholder="Ej. 7"
+              placeholderTextColor={theme.colors.textMuted}
+              style={styles.input}
+            />
+          </View>
+          <View style={styles.halfField}>
+            <Text style={styles.fieldLabel}>
+              {dateMode === 'dias' ? 'Días en refri' : 'Fecha compra'}
+            </Text>
+            {dateMode === 'dias' ? (
+              <TextInput
+                value={daysInStorage}
+                onChangeText={setDaysInStorage}
+                keyboardType="number-pad"
+                placeholder="0"
+                placeholderTextColor={theme.colors.textMuted}
+                style={styles.input}
+              />
+            ) : (
+              <TextInput
+                value={purchaseDate}
+                onChangeText={setPurchaseDate}
+                placeholder="DD/MM/AAAA"
+                placeholderTextColor={theme.colors.textMuted}
+                style={styles.input}
+              />
+            )}
+          </View>
+        </View>
+
+        <View style={styles.modeRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setDateMode('dias')}
+            style={[styles.modePill, dateMode === 'dias' && styles.modePillActive]}
+          >
+            <Text style={[styles.modePillText, dateMode === 'dias' && styles.modePillTextActive]}>
+              Por días en refri
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setDateMode('fecha')}
+            style={[styles.modePill, dateMode === 'fecha' && styles.modePillActive]}
+          >
+            <Text style={[styles.modePillText, dateMode === 'fecha' && styles.modePillTextActive]}>
+              Por fecha de compra
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.previewCalc}>
+          <Text style={styles.previewCalcText}>
+            Estimación guía: <Text style={styles.previewBold}>{previewStats.remainingLabel}</Text>{' '}
+            (caduca aprox. {previewStats.estimatedExpiryDate})
+          </Text>
         </View>
 
         <Text style={styles.fieldLabel}>Prioridad de revisión</Text>
@@ -103,6 +353,16 @@ export function FoodInventorySection() {
           ))}
         </View>
 
+        <Text style={styles.fieldLabel}>URL de imagen (opcional)</Text>
+        <TextInput
+          value={imageUrl}
+          onChangeText={setImageUrl}
+          placeholder="Se llena automático al elegir del catálogo o pega una URL"
+          placeholderTextColor={theme.colors.textMuted}
+          autoCapitalize="none"
+          style={styles.input}
+        />
+
         <Text style={styles.fieldLabel}>Nota opcional</Text>
         <TextInput
           value={note}
@@ -113,7 +373,7 @@ export function FoodInventorySection() {
         />
 
         <ActionButton
-          label="Agregar a la lista"
+          label="Agregar a mis alimentos"
           onPress={handleAddItem}
           disabled={!name.trim()}
           fullWidth
@@ -141,48 +401,19 @@ export function FoodInventorySection() {
         <View style={styles.emptyCard}>
           <Text style={styles.emptyText}>
             {items.length === 0
-              ? 'Aún no has registrado alimentos. Agrega arriba los perecederos de tu hogar para organizarlos por prioridad.'
+              ? 'Aún no has registrado alimentos. Elige uno del buscador o agrégalo arriba para ver su barra de durabilidad.'
               : 'No hay alimentos registrados en esta prioridad.'}
           </Text>
         </View>
       ) : (
-        filteredItems.map(item => {
-          const meta = foodPriorityMeta[item.priority];
-          return (
-            <View
-              key={item.id}
-              style={[styles.itemCard, item.reviewed && styles.itemReviewed]}
-            >
-              <View style={styles.itemTop}>
-                <StatusBadge label={meta.badgeLabel} tone={meta.tone} showDot />
-                <Text style={styles.storageTag}>{item.storage}</Text>
-              </View>
-              <Text style={[styles.itemName, item.reviewed && styles.itemNameReviewed]}>
-                {item.name}
-              </Text>
-              <Text style={styles.itemNote}>{item.note}</Text>
-
-              <View style={styles.itemActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => handleToggleReviewed(item.id)}
-                  style={styles.itemActionButton}
-                >
-                  <Text style={styles.reviewActionText}>
-                    {item.reviewed ? '✓ Revisado' : 'Marcar revisado'}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => handleRemoveItem(item.id)}
-                  style={styles.itemActionButton}
-                >
-                  <Text style={styles.deleteActionText}>Quitar</Text>
-                </Pressable>
-              </View>
-            </View>
-          );
-        })
+        filteredItems.map(item => (
+          <FoodItemCard
+            key={item.id}
+            item={item}
+            onToggleReviewed={handleToggleReviewed}
+            onRemove={handleRemoveItem}
+          />
+        ))
       )}
     </View>
   );
@@ -207,7 +438,84 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption + 1,
     lineHeight: 18,
     marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.md
+    marginBottom: theme.spacing.sm
+  },
+  onlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm
+  },
+  onlineButton: {
+    backgroundColor: theme.colors.infoBg,
+    borderWidth: 1,
+    borderColor: theme.colors.lavenderStrong,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm
+  },
+  onlineButtonText: {
+    color: theme.colors.infoText,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  onlineMsg: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.caption,
+    marginTop: theme.spacing.xs
+  },
+  resultsBlock: {
+    marginTop: theme.spacing.md
+  },
+  resultsLabel: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.caption - 1,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginBottom: theme.spacing.xs
+  },
+  catalogRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    gap: theme.spacing.sm
+  },
+  catalogThumb: {
+    width: 38,
+    height: 38,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.background
+  },
+  catalogThumbPlaceholder: {
+    width: 38,
+    height: 38,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.food
+  },
+  catalogInfo: {
+    flex: 1
+  },
+  catalogName: {
+    color: theme.colors.text,
+    fontSize: theme.typography.caption + 2,
+    fontWeight: '700'
+  },
+  catalogMeta: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.caption,
+    marginTop: 1
+  },
+  pickText: {
+    color: theme.colors.accentGreen,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: theme.spacing.lg
   },
   fieldLabel: {
     color: theme.colors.text,
@@ -215,6 +523,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: theme.spacing.xs,
     marginTop: theme.spacing.sm
+  },
+  row: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm
+  },
+  halfField: {
+    flex: 1
   },
   input: {
     backgroundColor: theme.colors.background,
@@ -225,6 +540,45 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm + 2,
     color: theme.colors.text,
     fontSize: theme.typography.body
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm
+  },
+  modePill: {
+    flex: 1,
+    paddingVertical: theme.spacing.xs + 3,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
+    alignItems: 'center'
+  },
+  modePillActive: {
+    backgroundColor: theme.colors.navySelected,
+    borderColor: theme.colors.navySelected
+  },
+  modePillText: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.caption,
+    fontWeight: '700'
+  },
+  modePillTextActive: {
+    color: theme.colors.surface
+  },
+  previewCalc: {
+    marginTop: theme.spacing.sm,
+    backgroundColor: theme.colors.infoBg,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.sm + 2
+  },
+  previewCalcText: {
+    color: theme.colors.infoText,
+    fontSize: theme.typography.caption + 1
+  },
+  previewBold: {
+    fontWeight: '700'
   },
   chipsRow: {
     flexDirection: 'row',
@@ -296,63 +650,8 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: theme.colors.textMuted,
-    fontSize: theme.typography.body
-  },
-  itemCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginBottom: theme.spacing.sm
-  },
-  itemReviewed: {
-    opacity: 0.72
-  },
-  itemTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: theme.spacing.sm
-  },
-  storageTag: {
-    color: theme.colors.textMuted,
-    fontSize: theme.typography.caption,
-    fontWeight: '700'
-  },
-  itemName: {
-    color: theme.colors.text,
-    fontSize: theme.typography.body + 1,
-    fontWeight: '700'
-  },
-  itemNameReviewed: {
-    textDecorationLine: 'line-through'
-  },
-  itemNote: {
-    color: theme.colors.textMuted,
     fontSize: theme.typography.body,
-    lineHeight: 20,
-    marginTop: theme.spacing.xs
-  },
-  itemActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: theme.spacing.md,
-    paddingTop: theme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border
-  },
-  itemActionButton: {
-    paddingVertical: theme.spacing.xs
-  },
-  reviewActionText: {
-    color: theme.colors.accentGreen,
-    fontSize: theme.typography.caption + 1,
-    fontWeight: '700'
-  },
-  deleteActionText: {
-    color: theme.colors.priorityHigh,
-    fontSize: theme.typography.caption + 1,
-    fontWeight: '700'
+    textAlign: 'center',
+    lineHeight: 21
   }
 });
