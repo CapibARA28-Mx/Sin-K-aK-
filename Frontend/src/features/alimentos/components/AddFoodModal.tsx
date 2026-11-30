@@ -175,6 +175,7 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
       imageUrl: imageUrl.trim() || undefined,
       shelfLifeDays: parsedShelfDays,
       daysInStorage: computeElapsedDays(),
+      recordedAt: new Date().toISOString(),
       purchaseDate: dateMode === 'fecha' ? purchaseDate.trim() : undefined
     });
 

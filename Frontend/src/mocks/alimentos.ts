@@ -22,6 +22,7 @@ export type HouseholdFoodItem = {
   imageUrl?: string;
   shelfLifeDays: number;
   daysInStorage: number;
+  recordedAt?: string;
   purchaseDate?: string;
 };
 

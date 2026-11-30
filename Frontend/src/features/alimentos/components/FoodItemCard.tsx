@@ -4,27 +4,18 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBadge } from '../../../components/StatusBadge';
 import {
   foodPriorityMeta,
-  type FoodPriority,
-  type FoodStorage
+  type HouseholdFoodItem
 } from '../../../mocks/alimentos';
-import { calculateShelfLifeStats, getOutageReviewGuidance } from '../../../mocks/foodCatalog';
+import {
+  calculateShelfLifeStats,
+  getCurrentDaysInStorage,
+  getOutageReviewGuidance
+} from '../../../mocks/foodCatalog';
 import { theme } from '../../../theme';
 
-export type FoodCardItem = {
-  id: string;
-  name: string;
-  storage: FoodStorage;
-  priority: FoodPriority;
-  note: string;
-  reviewed: boolean;
-  imageUrl?: string;
-  shelfLifeDays: number;
-  daysInStorage: number;
-  purchaseDate?: string;
-};
-
 type Props = {
-  item: FoodCardItem;
+  item: HouseholdFoodItem;
+  today: Date;
   outageActive?: boolean;
   outageElapsedSeconds?: number;
   onToggleReviewed: (id: string) => void;
@@ -33,6 +24,7 @@ type Props = {
 
 export function FoodItemCard({
   item,
+  today,
   outageActive = false,
   outageElapsedSeconds = 0,
   onToggleReviewed,
@@ -40,7 +32,8 @@ export function FoodItemCard({
 }: Props) {
   const [imageFailed, setImageFailed] = useState(false);
   const meta = foodPriorityMeta[item.priority];
-  const normalStats = calculateShelfLifeStats(item.shelfLifeDays, item.daysInStorage);
+  const currentDays = getCurrentDaysInStorage(item.daysInStorage, item.recordedAt, today);
+  const normalStats = calculateShelfLifeStats(item.shelfLifeDays, currentDays);
   const outageGuidance = outageActive
     ? getOutageReviewGuidance(item.storage, outageElapsedSeconds)
     : null;

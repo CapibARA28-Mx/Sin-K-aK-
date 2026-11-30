@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
 import {
   foodPriorityMeta,
@@ -32,6 +32,19 @@ export function FoodInventorySection({
 }: Props) {
   const [filter, setFilter] = useState<PriorityFilter>('todas');
   const [modalVisible, setModalVisible] = useState(false);
+  const [today, setToday] = useState(() => new Date());
+
+  useEffect(() => {
+    const refreshDate = () => setToday(new Date());
+    const interval = setInterval(refreshDate, 60_000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refreshDate();
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, []);
 
   const filteredItems =
     filter === 'todas' ? items : items.filter(item => item.priority === filter);
@@ -105,6 +118,7 @@ export function FoodInventorySection({
               <FoodItemCard
                 key={item.id}
                 item={item}
+                today={today}
                 outageActive={outageActive}
                 outageElapsedSeconds={outageElapsedSeconds}
                 onToggleReviewed={onToggleReviewed}

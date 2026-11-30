@@ -176,6 +176,23 @@ export function parseDDMMYYYY(input: string): Date | null {
   return parsed;
 }
 
+export function getCurrentDaysInStorage(
+  daysAtRegistration: number,
+  recordedAt: string | undefined,
+  now: Date = new Date()
+): number {
+  const initialDays = Math.max(0, Math.floor(daysAtRegistration));
+  if (!recordedAt) return initialDays;
+  const recordedDate = new Date(recordedAt);
+  if (Number.isNaN(recordedDate.getTime())) return initialDays;
+  const calendarDay = (date: Date) =>
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const daysPassed = Math.floor(
+    (calendarDay(now) - calendarDay(recordedDate)) / (24 * 60 * 60 * 1000)
+  );
+  return initialDays + Math.max(0, daysPassed);
+}
+
 export function getSuggestedShelfLifeDays(
   item: FoodCatalogItem,
   storage: FoodStorage
