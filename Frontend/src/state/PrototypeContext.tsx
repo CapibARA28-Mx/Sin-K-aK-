@@ -31,6 +31,7 @@ type PrototypeData = {
   healthProfiles: HealthProfile[];
   healthLoaded: boolean;
   healthError: boolean;
+  retryHealthProfiles: () => void;
   saveHealthProfile: (profile: HealthProfile) => Promise<boolean>;
   removeHealthProfile: (id: string) => Promise<boolean>;
   safetyItems: SafetyItem[];
@@ -61,6 +62,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
   const [healthProfiles, setHealthProfiles] = useState<HealthProfile[]>([]);
   const [healthLoaded, setHealthLoaded] = useState(false);
   const [healthError, setHealthError] = useState(false);
+  const [healthLoadAttempt, setHealthLoadAttempt] = useState(0);
   const healthRef = useRef<HealthProfile[]>([]);
   const healthQueue = useRef<Promise<void>>(Promise.resolve());
   const [safetyItems, setSafetyItems] = useState<SafetyItem[]>(initialSafetyItems);
@@ -94,16 +96,21 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    setHealthLoaded(false);
+    setHealthError(false);
     AsyncStorage.getItem(HEALTH_INDEX_KEY)
       .then(async value => {
         const ids: unknown = value ? JSON.parse(value) : [];
-        if (!Array.isArray(ids)) throw new Error('Invalid health index');
-        const records = await Promise.all(ids.filter((id): id is string => typeof id === 'string').map(id => SecureStore.getItemAsync(healthKey(id))));
+        if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string') || new Set(ids).size !== ids.length) {
+          throw new Error('Invalid health index');
+        }
+        const records = await Promise.all(ids.map(id => SecureStore.getItemAsync(healthKey(id))));
         if (!active) return;
-        const profiles = records.flatMap(record => {
-          if (!record) return [];
-          try { const item: unknown = JSON.parse(record); return isHealthProfile(item) ? [item] : []; }
-          catch { return []; }
+        const profiles = records.map((record, index) => {
+          if (!record) throw new Error('Missing health profile');
+          const item: unknown = JSON.parse(record);
+          if (!isHealthProfile(item) || item.id !== ids[index]) throw new Error('Invalid health profile');
+          return item;
         });
         healthRef.current = profiles;
         setHealthProfiles(profiles);
@@ -111,10 +118,10 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => { if (active) setHealthError(true); });
     return () => { active = false; };
-  }, []);
+  }, [healthLoadAttempt]);
 
   async function queueHealthChange(change: () => Promise<void>): Promise<boolean> {
-    if (!healthLoaded) return false;
+    if (!healthLoaded || healthError) return false;
     const operation = healthQueue.current.then(change);
     healthQueue.current = operation.catch(() => {});
     try { await operation; return true; }
@@ -130,7 +137,15 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       const exists = current.some(item => item.id === profile.id);
       const next = exists ? current.map(item => item.id === profile.id ? profile : item) : [...current, profile];
       await SecureStore.setItemAsync(healthKey(profile.id), JSON.stringify(profile));
-      if (!exists) await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(next.map(item => item.id)));
+      if (!exists) {
+        try {
+          await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(next.map(item => item.id)));
+        } catch (error) {
+          try { await SecureStore.deleteItemAsync(healthKey(profile.id)); }
+          catch { setHealthLoaded(false); setHealthError(true); }
+          throw error;
+        }
+      }
       healthRef.current = next;
       setHealthProfiles(next);
     });
@@ -138,9 +153,16 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 
   function removeHealthProfile(id: string) {
     return queueHealthChange(async () => {
-      const next = healthRef.current.filter(item => item.id !== id);
+      const current = healthRef.current;
+      const next = current.filter(item => item.id !== id);
       await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(next.map(item => item.id)));
-      await SecureStore.deleteItemAsync(healthKey(id));
+      try {
+        await SecureStore.deleteItemAsync(healthKey(id));
+      } catch (error) {
+        try { await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(current.map(item => item.id))); }
+        catch { setHealthLoaded(false); setHealthError(true); }
+        throw error;
+      }
       healthRef.current = next;
       setHealthProfiles(next);
     });
@@ -176,7 +198,9 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     contacts, setContacts, contactsLoaded, messageDraft, setMessageDraft, meetingPlace, setMeetingPlace,
-    healthProfiles, healthLoaded, healthError, saveHealthProfile, removeHealthProfile,
+    healthProfiles, healthLoaded, healthError,
+    retryHealthProfiles: () => setHealthLoadAttempt(attempt => attempt + 1),
+    saveHealthProfile, removeHealthProfile,
     safetyItems, safetyLoaded, safetyError, setSafetyItems
   }), [contacts, contactsLoaded, messageDraft, meetingPlace, healthProfiles, healthLoaded, healthError, safetyItems, safetyLoaded, safetyError]);
 

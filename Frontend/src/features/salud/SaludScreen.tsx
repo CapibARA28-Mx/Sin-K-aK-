@@ -5,7 +5,7 @@ import { HealthProfile, newId, usePrototypeData } from '../../state/PrototypeCon
 import { theme } from '../../theme';
 
 export function SaludScreen({ onBack }: { onBack: () => void }) {
-  const { healthProfiles, healthLoaded, healthError, saveHealthProfile, removeHealthProfile } = usePrototypeData();
+  const { healthProfiles, healthLoaded, healthError, retryHealthProfiles, saveHealthProfile, removeHealthProfile } = usePrototypeData();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -67,9 +67,12 @@ export function SaludScreen({ onBack }: { onBack: () => void }) {
 
     <Panel title={`Personas registradas (${healthProfiles.length})`}>
       {!healthLoaded && !healthError && <Text style={featureStyles.muted}>Cargando fichas guardadas…</Text>}
-      {healthError && <Text style={featureStyles.muted}>No se pudieron abrir las fichas guardadas. Reinicia la app para volver a intentarlo.</Text>}
+      {healthError && <>
+        <Text style={featureStyles.muted}>No se pudieron verificar todas las fichas guardadas. La lista está protegida para evitar cambios incompletos.</Text>
+        <Action label="Reintentar carga" variant="secondary" onPress={retryHealthProfiles} />
+      </>}
       {healthLoaded && healthProfiles.length === 0 && <Text style={featureStyles.muted}>Agrega a quienes tengan necesidades importantes durante un apagón.</Text>}
-      {healthProfiles.map(profile => <View key={profile.id} style={styles.profile}>
+      {healthLoaded && healthProfiles.map(profile => <View key={profile.id} style={styles.profile}>
         <Text style={styles.name}>{profile.name}</Text>
         <Text style={styles.detail}>Prioridad: {profile.priority || 'Por definir'}</Text>
         <Text style={styles.detail}>Equipo eléctrico: {profile.equipment || 'No registrado'}</Text>
@@ -91,7 +94,7 @@ export function SaludScreen({ onBack }: { onBack: () => void }) {
         </View>
       </View>)}
       {!showForm && <Action label="+ Agregar persona" onPress={() => setShowForm(true)} variant="secondary" disabled={!healthLoaded} />}
-      {showForm && <View style={styles.form}>
+      {showForm && healthLoaded && <View style={styles.form}>
         <Text style={featureStyles.sectionTitle}>{editingId ? 'Editar ficha' : 'Nueva ficha'}</Text>
         <Field label="Nombre *" value={name} onChangeText={setName} placeholder="Nombre o apodo" maxLength={80} />
         <Field label="Necesidad prioritaria" value={priority} onChangeText={setPriority} placeholder="Qué apoyo necesita" multiline maxLength={240} />
