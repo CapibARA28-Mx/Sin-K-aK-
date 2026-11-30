@@ -1,4 +1,14 @@
+import {
+  formatDateDDMMYYYY,
+  formatOutageDurationText,
+  formatTimeHHMM
+} from '../utils/outageTimer';
 import { defaultUserProfile, type UserProfile } from './userProfile';
+
+export const CFE_OFFICIAL_PHONE = '071';
+export const CFE_OFFICIAL_EMAIL = 'CFEContigoBuzon@cfe.mx';
+export const CFE_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=mx.com.cfe.cfecontigo';
 
 export type OutageReportForm = {
   numeroServicio: string;
@@ -65,16 +75,14 @@ export const cfeOfficialChannels: CfeChannel[] = [
 export const cfeDisclaimer =
   'Sin K’ak’ organiza tu información para facilitar el reporte. No envía reportes automáticamente ni depende de una integración directa con los sistemas internos de CFE.';
 
-function padTwo(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
 export function createInitialReportForm(
-  profile: UserProfile = defaultUserProfile
+  profile: UserProfile = defaultUserProfile,
+  outageStartedAt: Date | null = null,
+  elapsedSeconds = 0
 ): OutageReportForm {
-  const now = new Date();
-  const fecha = `${padTwo(now.getDate())}/${padTwo(now.getMonth() + 1)}/${now.getFullYear()}`;
-  const horaInicio = `${padTwo(now.getHours())}:${padTwo(now.getMinutes())}`;
+  const referenceDate = outageStartedAt ?? new Date();
+  const fecha = formatDateDDMMYYYY(referenceDate);
+  const horaInicio = formatTimeHHMM(referenceDate);
 
   return {
     numeroServicio: profile.numeroServicio,
@@ -84,7 +92,7 @@ export function createInitialReportForm(
     telefonoContacto: profile.telefonoContacto,
     fecha,
     horaInicio,
-    duracionEstimada: '',
+    duracionEstimada: outageStartedAt ? formatOutageDurationText(elapsedSeconds) : '',
     descripcionFalla: '',
     observaciones: ''
   };

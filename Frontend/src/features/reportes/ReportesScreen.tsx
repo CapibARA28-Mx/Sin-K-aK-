@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../components/ActionButton';
 import {
@@ -29,8 +29,21 @@ export function ReportesScreen({
   elapsedSeconds = 0
 }: Props) {
   const [activeTab, setActiveTab] = useState<ReportesTab>('formulario');
-  const [form, setForm] = useState<OutageReportForm>(createInitialReportForm);
-  const [syncedNotice, setSyncedNotice] = useState(false);
+  const [form, setForm] = useState<OutageReportForm>(() =>
+    createInitialReportForm(undefined, outageStartedAt, elapsedSeconds)
+  );
+  const [syncedNotice, setSyncedNotice] = useState(Boolean(outageStartedAt));
+
+  useEffect(() => {
+    if (!outageStartedAt) return;
+    setForm(prev => ({
+      ...prev,
+      fecha: formatDateDDMMYYYY(outageStartedAt),
+      horaInicio: formatTimeHHMM(outageStartedAt),
+      duracionEstimada: formatOutageDurationText(elapsedSeconds)
+    }));
+    setSyncedNotice(true);
+  }, [outageStartedAt]);
 
   const handleChangeField = <K extends keyof OutageReportForm>(
     field: K,
@@ -40,8 +53,8 @@ export function ReportesScreen({
   };
 
   const handleReset = () => {
-    setForm(createInitialReportForm());
-    setSyncedNotice(false);
+    setForm(createInitialReportForm(undefined, outageStartedAt, elapsedSeconds));
+    setSyncedNotice(Boolean(outageStartedAt));
   };
 
   const handleSyncOutageTimer = () => {

@@ -1,12 +1,15 @@
+import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
 import { StatusBadge } from '../../../components/StatusBadge';
 import {
   buildCallScriptSteps,
   buildCleanAppReportText,
+  CFE_OFFICIAL_EMAIL,
+  CFE_OFFICIAL_PHONE,
+  CFE_PLAY_STORE_URL,
   cfeDisclaimer,
-  cfeOfficialChannels,
   cfePreCheckItems,
   isReportReady,
   type OutageReportForm
@@ -27,17 +30,44 @@ export function ReportSummaryCard({ form, onEdit }: Props) {
   const cleanText = buildCleanAppReportText(form);
   const callSteps = buildCallScriptSteps(form);
 
-  const handleShareCleanText = async () => {
+  const handleCopy = async (value: string, label: string) => {
     try {
-      const result = await Share.share({
-        message: cleanText
-      });
-      if (result.action === Share.sharedAction) {
-        setFeedback('Texto limpio listo para pegar compartido correctamente.');
-      }
+      await Clipboard.setStringAsync(value);
+      setFeedback(`✓ ${label} copiado al portapapeles.`);
     } catch {
-      setFeedback('Mantén presionado el recuadro de texto para copiarlo manualmente.');
+      setFeedback('No se pudo copiar automáticamente.');
     }
+  };
+
+  const handleOpenUrl = async (url: string, errorMessage: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setFeedback(errorMessage);
+    }
+  };
+
+  const handleCallCfe = () => {
+    handleOpenUrl(
+      `tel:${CFE_OFFICIAL_PHONE}`,
+      `No se pudo abrir el marcador. Marca manualmente al ${CFE_OFFICIAL_PHONE}.`
+    );
+  };
+
+  const handleOpenCfeApp = () => {
+    handleOpenUrl(
+      CFE_PLAY_STORE_URL,
+      'No se pudo abrir Google Play Store en este dispositivo.'
+    );
+  };
+
+  const handleOpenEmail = () => {
+    const subject = encodeURIComponent('Reporte de falla en el suministro eléctrico');
+    const body = encodeURIComponent(cleanText);
+    handleOpenUrl(
+      `mailto:${CFE_OFFICIAL_EMAIL}?subject=${subject}&body=${body}`,
+      `No se encontró una app de correo. Copia la dirección: ${CFE_OFFICIAL_EMAIL}`
+    );
   };
 
   return (
@@ -81,10 +111,12 @@ export function ReportSummaryCard({ form, onEdit }: Props) {
           </Text>
         )}
 
+        {feedback !== '' && <Text style={styles.feedback}>{feedback}</Text>}
+
         {deliveryMode === 'app' ? (
           <View>
             <Text style={styles.modeHint}>
-              Texto limpio sin encabezados ni indicaciones extra: selecciónalo o compártelo para pegarlo directo en CFE Contigo o chat.
+              Texto limpio sin encabezados ni indicaciones extra: cópialo y pégalo directo en la app CFE Contigo.
             </Text>
             <View style={styles.previewBox}>
               <Text selectable style={styles.previewText}>
@@ -92,13 +124,17 @@ export function ReportSummaryCard({ form, onEdit }: Props) {
               </Text>
             </View>
 
-            {feedback !== '' && <Text style={styles.feedback}>{feedback}</Text>}
-
             <View style={styles.actions}>
               <ActionButton
-                label="Compartir / copiar texto limpio"
-                onPress={handleShareCleanText}
+                label="Copiar texto limpio"
+                onPress={() => handleCopy(cleanText, 'Texto del reporte')}
                 disabled={!cleanText}
+                fullWidth
+              />
+              <ActionButton
+                label="Abrir / descargar CFE Contigo →"
+                onPress={handleOpenCfeApp}
+                variant="secondary"
                 fullWidth
               />
               <ActionButton
@@ -111,6 +147,20 @@ export function ReportSummaryCard({ form, onEdit }: Props) {
           </View>
         ) : (
           <View>
+            <View style={styles.callQuickRow}>
+              <ActionButton
+                label={`Llamar al ${CFE_OFFICIAL_PHONE}`}
+                onPress={handleCallCfe}
+                style={styles.callQuickBtn}
+              />
+              <ActionButton
+                label={`Copiar ${CFE_OFFICIAL_PHONE}`}
+                onPress={() => handleCopy(CFE_OFFICIAL_PHONE, `Número ${CFE_OFFICIAL_PHONE}`)}
+                variant="outline"
+                style={styles.callQuickBtn}
+              />
+            </View>
+
             <View style={styles.preCheckBox}>
               <Text style={styles.preCheckTitle}>Antes de marcar al 071</Text>
               {cfePreCheckItems.map(item => (
@@ -152,16 +202,52 @@ export function ReportSummaryCard({ form, onEdit }: Props) {
       </View>
 
       <View style={styles.channelsCard}>
-        <Text style={styles.channelsTitle}>Canales oficiales de CFE</Text>
+        <Text style={styles.channelsTitle}>Accesos directos oficiales de CFE</Text>
         <Text style={styles.disclaimer}>{cfeDisclaimer}</Text>
 
-        {cfeOfficialChannels.map(channel => (
-          <View key={channel.id} style={styles.channelRow}>
-            <Text style={styles.channelName}>{channel.title}</Text>
-            <Text style={styles.channelDetail}>{channel.detail}</Text>
-            <Text style={styles.channelDescription}>{channel.description}</Text>
+        <View style={styles.channelRow}>
+          <Text style={styles.channelName}>Línea telefónica CFE ({CFE_OFFICIAL_PHONE})</Text>
+          <Text style={styles.channelDescription}>Atención gratuita 24/7 para reportar fallas.</Text>
+          <View style={styles.channelButtons}>
+            <Pressable accessibilityRole="button" onPress={handleCallCfe} style={styles.miniPrimary}>
+              <Text style={styles.miniPrimaryText}>Llamar {CFE_OFFICIAL_PHONE}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => handleCopy(CFE_OFFICIAL_PHONE, `Número ${CFE_OFFICIAL_PHONE}`)}
+              style={styles.miniOutline}
+            >
+              <Text style={styles.miniOutlineText}>Copiar número</Text>
+            </Pressable>
           </View>
-        ))}
+        </View>
+
+        <View style={styles.channelRow}>
+          <Text style={styles.channelName}>App CFE Contigo</Text>
+          <Text style={styles.channelDescription}>Abre o descarga la app oficial desde Google Play Store.</Text>
+          <View style={styles.channelButtons}>
+            <Pressable accessibilityRole="button" onPress={handleOpenCfeApp} style={styles.miniPrimary}>
+              <Text style={styles.miniPrimaryText}>Abrir / Descargar app</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.channelRow}>
+          <Text style={styles.channelName}>Correo de atención CFE</Text>
+          <Text style={styles.channelDetail}>{CFE_OFFICIAL_EMAIL}</Text>
+          <View style={styles.channelButtons}>
+            <Pressable accessibilityRole="button" onPress={handleOpenEmail} style={styles.miniPrimary}>
+              <Text style={styles.miniPrimaryText}>Abrir correo</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => handleCopy(CFE_OFFICIAL_EMAIL, 'Correo de CFE')}
+              style={styles.miniOutline}
+            >
+              <Text style={styles.miniOutlineText}>Copiar correo</Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -243,11 +329,21 @@ const styles = StyleSheet.create({
     color: theme.colors.accentGreen,
     fontSize: theme.typography.caption + 1,
     fontWeight: '700',
-    marginTop: theme.spacing.sm
+    marginBottom: theme.spacing.sm
   },
   actions: {
     marginTop: theme.spacing.md,
     gap: theme.spacing.sm
+  },
+  callQuickRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.md
+  },
+  callQuickBtn: {
+    flex: 1,
+    alignSelf: 'stretch',
+    paddingHorizontal: theme.spacing.md
   },
   preCheckBox: {
     backgroundColor: theme.colors.food,
@@ -354,7 +450,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md
   },
   channelRow: {
-    paddingVertical: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm + 2,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border
   },
@@ -374,5 +470,35 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption + 1,
     lineHeight: 18,
     marginTop: theme.spacing.xs
+  },
+  channelButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm
+  },
+  miniPrimary: {
+    backgroundColor: theme.colors.navy,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm
+  },
+  miniPrimaryText: {
+    color: theme.colors.surface,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  miniOutline: {
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm
+  },
+  miniOutlineText: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
   }
 });
