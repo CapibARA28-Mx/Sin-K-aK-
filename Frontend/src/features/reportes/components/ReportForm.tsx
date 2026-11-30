@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
 import { StatusBadge } from '../../../components/StatusBadge';
@@ -15,73 +16,91 @@ type Props = {
 };
 
 export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: Props) {
+  const [profileExpanded, setProfileExpanded] = useState(false);
+
   return (
     <View style={styles.card}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.title}>Datos de tu servicio (CFE)</Text>
-        <StatusBadge label="Desde perfil" tone="info" />
-      </View>
-      <Text style={styles.subtitle}>
-        Estos datos se cargan por defecto desde tu perfil del hogar. Puedes ajustarlos si reportas otro domicilio.
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: profileExpanded }}
+        onPress={() => setProfileExpanded(prev => !prev)}
+        style={styles.profileToggle}
+      >
+        <View style={styles.profileToggleLeft}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.profileTitle}>Datos de tu perfil (CFE)</Text>
+            <StatusBadge label="Cargado" tone="info" />
+          </View>
+          <Text style={styles.profileSummary} numberOfLines={1}>
+            RPU: {form.numeroServicio || 'Sin RPU'} · {form.ubicacion || 'Sin dirección'}
+          </Text>
+        </View>
+        <Text style={styles.profileChevron}>
+          {profileExpanded ? 'Ocultar ▲' : 'Editar ▼'}
+        </Text>
+      </Pressable>
 
-      <Text style={styles.label}>Número de servicio / RPU (12 dígitos) *</Text>
-      <TextInput
-        value={form.numeroServicio}
-        onChangeText={value => onChangeField('numeroServicio', value)}
-        placeholder="Ej. 123456789012"
-        placeholderTextColor={theme.colors.textMuted}
-        keyboardType="number-pad"
-        style={styles.input}
-      />
-
-      <View style={styles.row}>
-        <View style={styles.halfField}>
-          <Text style={styles.label}>Titular</Text>
+      {profileExpanded && (
+        <View style={styles.profileBody}>
+          <Text style={styles.label}>Número de servicio / RPU (12 dígitos) *</Text>
           <TextInput
-            value={form.titular}
-            onChangeText={value => onChangeField('titular', value)}
-            placeholder="Nombre del titular"
+            value={form.numeroServicio}
+            onChangeText={value => onChangeField('numeroServicio', value)}
+            placeholder="Ej. 123456789012"
+            placeholderTextColor={theme.colors.textMuted}
+            keyboardType="number-pad"
+            style={styles.input}
+          />
+
+          <View style={styles.row}>
+            <View style={styles.halfField}>
+              <Text style={styles.label}>Titular</Text>
+              <TextInput
+                value={form.titular}
+                onChangeText={value => onChangeField('titular', value)}
+                placeholder="Nombre del titular"
+                placeholderTextColor={theme.colors.textMuted}
+                style={styles.input}
+              />
+            </View>
+            <View style={styles.halfField}>
+              <Text style={styles.label}>Teléfono de contacto</Text>
+              <TextInput
+                value={form.telefonoContacto}
+                onChangeText={value => onChangeField('telefonoContacto', value)}
+                placeholder="10 dígitos"
+                placeholderTextColor={theme.colors.textMuted}
+                keyboardType="phone-pad"
+                style={styles.input}
+              />
+            </View>
+          </View>
+
+          <Text style={styles.label}>Dirección completa *</Text>
+          <TextInput
+            value={form.ubicacion}
+            onChangeText={value => onChangeField('ubicacion', value)}
+            placeholder="Calle, número, entre calles, colonia y C.P."
+            placeholderTextColor={theme.colors.textMuted}
+            style={styles.input}
+          />
+
+          <Text style={styles.label}>Referencia visual</Text>
+          <TextInput
+            value={form.referenciaVisual}
+            onChangeText={value => onChangeField('referenciaVisual', value)}
+            placeholder="Ej. Casa blanca junto a farmacia"
             placeholderTextColor={theme.colors.textMuted}
             style={styles.input}
           />
         </View>
-        <View style={styles.halfField}>
-          <Text style={styles.label}>Teléfono de contacto</Text>
-          <TextInput
-            value={form.telefonoContacto}
-            onChangeText={value => onChangeField('telefonoContacto', value)}
-            placeholder="10 dígitos"
-            placeholderTextColor={theme.colors.textMuted}
-            keyboardType="phone-pad"
-            style={styles.input}
-          />
-        </View>
-      </View>
-
-      <Text style={styles.label}>Dirección completa *</Text>
-      <TextInput
-        value={form.ubicacion}
-        onChangeText={value => onChangeField('ubicacion', value)}
-        placeholder="Calle, número, entre calles, colonia y C.P."
-        placeholderTextColor={theme.colors.textMuted}
-        style={styles.input}
-      />
-
-      <Text style={styles.label}>Referencia visual</Text>
-      <TextInput
-        value={form.referenciaVisual}
-        onChangeText={value => onChangeField('referenciaVisual', value)}
-        placeholder="Ej. Casa blanca junto a farmacia"
-        placeholderTextColor={theme.colors.textMuted}
-        style={styles.input}
-      />
+      )}
 
       <View style={styles.divider} />
 
       <Text style={styles.title}>Datos de la interrupción eléctrica</Text>
       <Text style={styles.subtitle}>
-        Completa los detalles de la falla para preparar el texto de la app o el guion de llamada al 071.
+        La fecha y hora de inicio se toman automáticamente si activaste el modo apagón, pero puedes editarlas.
       </Text>
 
       <View style={styles.row}>
@@ -162,7 +181,7 @@ export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: 
           fullWidth
         />
         <ActionButton
-          label="Restablecer datos del perfil"
+          label="Restablecer datos"
           onPress={onReset}
           variant="outline"
           fullWidth
@@ -180,12 +199,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border
   },
+  profileToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.sm + 4,
+    borderWidth: 1,
+    borderColor: theme.colors.border
+  },
+  profileToggleLeft: {
+    flex: 1,
+    marginRight: theme.spacing.sm
+  },
+  profileTitle: {
+    color: theme.colors.text,
+    fontSize: theme.typography.body,
+    fontWeight: '700'
+  },
+  profileSummary: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.caption,
+    marginTop: theme.spacing.xs
+  },
+  profileChevron: {
+    color: theme.colors.navySelected,
+    fontSize: theme.typography.caption,
+    fontWeight: '700'
+  },
+  profileBody: {
+    marginTop: theme.spacing.sm
+  },
   sectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: theme.spacing.xs
+    gap: theme.spacing.xs + 2
   },
   title: {
     color: theme.colors.text,
@@ -202,7 +252,7 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: theme.colors.border,
-    marginVertical: theme.spacing.lg
+    marginVertical: theme.spacing.md
   },
   label: {
     color: theme.colors.text,
