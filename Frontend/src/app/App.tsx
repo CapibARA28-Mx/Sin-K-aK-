@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LumiFloatingBubble } from '../components/LumiFloatingBubble';
 import { OutageStatusBanner } from '../components/OutageStatusBanner';
@@ -13,41 +13,39 @@ import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
-import type { HomeStatusMode } from '../mocks/dashboard';
+import type { OutageReportForm } from '../mocks/reportes';
 import { theme } from '../theme';
 import { PrototypeProvider } from '../state/PrototypeContext';
+import { initialReviewedModules, usePersistedAppData } from '../state/usePersistedAppData';
 import type { ModuleId } from '../types/module';
 
-const initialReviewedModules: Record<TrackedModuleId, boolean> = {
-  salud: false,
-  alimentos: false,
-  seguridad: false,
-  comunicacion: false,
-  reportes: false
-};
-
 export default function App() {
+  const { data, setData, loaded, loadError, retryLoad } = usePersistedAppData();
+  const { mode, reviewedModules, foodItems, reportForm } = data;
+  const outageStartedAt = useMemo(
+    () => data.outageStartedAt ? new Date(data.outageStartedAt) : null,
+    [data.outageStartedAt]
+  );
   const [screen, setScreen] = useState<ModuleId>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mode, setMode] = useState<HomeStatusMode>('preparacion');
-  const [outageStartedAt, setOutageStartedAt] = useState<Date | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [reviewedModules, setReviewedModules] =
-    useState<Record<TrackedModuleId, boolean>>(initialReviewedModules);
-  const [foodItems, setFoodItems] = useState<HouseholdFoodItem[]>([]);
 
   const handleAddFoodItem = (newItem: HouseholdFoodItem) => {
-    setFoodItems(prev => [newItem, ...prev]);
+    setData(prev => ({ ...prev, foodItems: [newItem, ...prev.foodItems] }));
   };
 
   const handleToggleFoodReviewed = (id: string) => {
-    setFoodItems(prev =>
-      prev.map(item => (item.id === id ? { ...item, reviewed: !item.reviewed } : item))
-    );
+    setData(prev => ({ ...prev, foodItems: prev.foodItems.map(item =>
+      item.id === id ? { ...item, reviewed: !item.reviewed } : item
+    ) }));
   };
 
   const handleRemoveFoodItem = (id: string) => {
-    setFoodItems(prev => prev.filter(item => item.id !== id));
+    setData(prev => ({ ...prev, foodItems: prev.foodItems.filter(item => item.id !== id) }));
+  };
+
+  const handleChangeReportForm = (next: OutageReportForm) => {
+    setData(prev => ({ ...prev, reportForm: next }));
   };
 
   const onBack = () => setScreen('dashboard');
@@ -55,33 +53,33 @@ export default function App() {
     setScreen(next);
     setSidebarOpen(false);
     if (next !== 'dashboard' && next !== 'asistente') {
-      setReviewedModules(prev => ({ ...prev, [next]: true }));
+      setData(prev => ({ ...prev, reviewedModules: { ...prev.reviewedModules, [next]: true } }));
     }
   };
 
   const handleToggleReviewed = (id: TrackedModuleId) => {
-    setReviewedModules(prev => ({ ...prev, [id]: !prev[id] }));
+    setData(prev => ({ ...prev, reviewedModules: { ...prev.reviewedModules, [id]: !prev.reviewedModules[id] } }));
   };
 
   const handleToggleMode = () => {
     if (mode === 'preparacion') {
-      setMode('apagon');
-      setOutageStartedAt(new Date());
+      setData(prev => ({ ...prev, mode: 'apagon', outageStartedAt: new Date().toISOString(), reviewedModules: initialReviewedModules }));
       setElapsedSeconds(0);
-      setReviewedModules(initialReviewedModules);
     } else {
-      setMode('preparacion');
-      setOutageStartedAt(null);
+      setData(prev => ({ ...prev, mode: 'preparacion', outageStartedAt: null }));
       setElapsedSeconds(0);
     }
   };
 
   useEffect(() => {
-    if (!outageStartedAt) return;
-    const interval = setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - outageStartedAt.getTime()) / 1000));
-    }, 1000);
-    return () => clearInterval(interval);
+    if (!outageStartedAt) { setElapsedSeconds(0); return; }
+    const refreshElapsed = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - outageStartedAt.getTime()) / 1000)));
+    refreshElapsed();
+    const interval = setInterval(refreshElapsed, 1000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refreshElapsed();
+    });
+    return () => { clearInterval(interval); subscription.remove(); };
   }, [outageStartedAt]);
 
   useEffect(() => {
@@ -104,6 +102,20 @@ export default function App() {
       <PrototypeProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle="light-content" />
+        {!loaded ? (
+          <View style={styles.loading}>
+            {loadError ? (
+              <>
+                <Text style={styles.loadingText}>No se pudieron abrir los datos guardados.</Text>
+                <Pressable accessibilityRole="button" onPress={retryLoad} style={styles.retryButton}>
+                  <Text style={styles.loadingText}>Reintentar</Text>
+                </Pressable>
+              </>
+            ) : (
+              <><ActivityIndicator color={theme.colors.surface} /><Text style={styles.loadingText}>Cargando datos guardados…</Text></>
+            )}
+          </View>
+        ) : <>
         <View style={styles.header}>
           <Pressable
             onPress={() => setSidebarOpen(true)}
@@ -158,6 +170,8 @@ export default function App() {
               onBack={onBack}
               outageStartedAt={outageStartedAt}
               elapsedSeconds={elapsedSeconds}
+              savedForm={reportForm}
+              onChangeSavedForm={handleChangeReportForm}
             />
           )}
         </ScrollView>
@@ -165,6 +179,7 @@ export default function App() {
         {sidebarOpen && (
           <Sidebar current={screen} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} />
         )}
+        </>}
       </SafeAreaView>
       </PrototypeProvider>
     </SafeAreaProvider>
@@ -173,6 +188,9 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.navy },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
+  loadingText: { color: theme.colors.surface, fontSize: theme.typography.body, marginTop: theme.spacing.md, textAlign: 'center' },
+  retryButton: { marginTop: theme.spacing.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.surface, borderRadius: theme.radius.sm },
   scroll: { backgroundColor: theme.colors.background },
   header: {
     backgroundColor: theme.colors.navy,

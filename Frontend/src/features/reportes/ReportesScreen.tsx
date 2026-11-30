@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../components/ActionButton';
 import { BackToHome } from '../../components/BackToHome';
@@ -22,51 +22,39 @@ type Props = {
   onBack: () => void;
   outageStartedAt?: Date | null;
   elapsedSeconds?: number;
+  savedForm: OutageReportForm | null;
+  onChangeSavedForm: (form: OutageReportForm) => void;
 };
 
 export function ReportesScreen({
   onBack,
   outageStartedAt = null,
-  elapsedSeconds = 0
+  elapsedSeconds = 0,
+  savedForm,
+  onChangeSavedForm
 }: Props) {
   const [activeTab, setActiveTab] = useState<ReportesTab>('formulario');
-  const [form, setForm] = useState<OutageReportForm>(() =>
-    createInitialReportForm(undefined, outageStartedAt, elapsedSeconds)
-  );
-  const [syncedNotice, setSyncedNotice] = useState(Boolean(outageStartedAt));
-
-  useEffect(() => {
-    if (!outageStartedAt) return;
-    setForm(prev => ({
-      ...prev,
-      fecha: formatDateDDMMYYYY(outageStartedAt),
-      horaInicio: formatTimeHHMM(outageStartedAt),
-      duracionEstimada: formatOutageDurationText(elapsedSeconds)
-    }));
-    setSyncedNotice(true);
-  }, [outageStartedAt]);
+  const form = savedForm ?? createInitialReportForm(undefined, outageStartedAt, elapsedSeconds);
 
   const handleChangeField = <K extends keyof OutageReportForm>(
     field: K,
     value: OutageReportForm[K]
   ) => {
-    setForm(prev => ({ ...prev, [field]: value }));
+    onChangeSavedForm({ ...form, [field]: value });
   };
 
   const handleReset = () => {
-    setForm(createInitialReportForm(undefined, outageStartedAt, elapsedSeconds));
-    setSyncedNotice(Boolean(outageStartedAt));
+    onChangeSavedForm(createInitialReportForm(undefined, outageStartedAt, elapsedSeconds));
   };
 
   const handleSyncOutageTimer = () => {
     if (!outageStartedAt) return;
-    setForm(prev => ({
-      ...prev,
+    onChangeSavedForm({
+      ...form,
       fecha: formatDateDDMMYYYY(outageStartedAt),
       horaInicio: formatTimeHHMM(outageStartedAt),
       duracionEstimada: formatOutageDurationText(elapsedSeconds)
-    }));
-    setSyncedNotice(true);
+    });
   };
 
   return (
@@ -89,11 +77,7 @@ export function ReportesScreen({
             {formatTimeHHMM(outageStartedAt)} h).
           </Text>
           <ActionButton
-            label={
-              syncedNotice
-                ? '✓ Datos del timer aplicados'
-                : 'Usar datos del timer en mi reporte'
-            }
+            label="Actualizar datos del timer en mi reporte"
             onPress={handleSyncOutageTimer}
             variant="secondary"
             fullWidth
