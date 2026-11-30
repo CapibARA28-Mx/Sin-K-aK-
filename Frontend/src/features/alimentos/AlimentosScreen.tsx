@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ModuleHero } from '../../components/ModuleHero';
-import { foodGuideSections } from '../../mocks/alimentos';
 import { theme } from '../../theme';
 import { FoodGuideList } from './components/FoodGuideList';
 import { FoodInventorySection } from './components/FoodInventorySection';
@@ -17,15 +15,13 @@ export function AlimentosScreen({ onBack }: { onBack: () => void }) {
         <Text style={styles.backText}>← Volver al inicio</Text>
       </Pressable>
 
-      <ModuleHero
-        eyebrow="Conservación segura"
-        title="Protege tus alimentos"
-        description="Consulta recomendaciones confiables antes de consumir o desechar alimentos."
-        actionLabel={activeTab === 'guia' ? 'Organizar mis alimentos →' : 'Ver guía confiable →'}
-        onActionPress={() => setActiveTab(prev => (prev === 'guia' ? 'inventario' : 'guia'))}
-        highlightsTitle="En este módulo"
-        highlights={foodGuideSections.map(section => section.title)}
-      />
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>CONSERVACIÓN SEGURA</Text>
+        <Text style={styles.title}>Alimentos</Text>
+        <Text style={styles.description}>
+          Consulta recomendaciones confiables y organiza tus alimentos según su prioridad de revisión.
+        </Text>
+      </View>
 
       <View style={styles.tabs}>
         <Pressable
@@ -59,12 +55,33 @@ const styles = StyleSheet.create({
   backButton: {
     alignSelf: 'flex-start',
     paddingVertical: theme.spacing.xs,
-    marginBottom: theme.spacing.md
+    marginBottom: theme.spacing.sm
   },
   backText: {
     color: theme.colors.accentGreen,
     fontSize: theme.typography.body,
     fontWeight: '700'
+  },
+  header: {
+    marginBottom: theme.spacing.lg
+  },
+  eyebrow: {
+    color: theme.colors.navySelected,
+    fontSize: theme.typography.caption,
+    fontWeight: '700',
+    letterSpacing: 1
+  },
+  title: {
+    color: theme.colors.text,
+    fontSize: theme.typography.title,
+    fontWeight: '700',
+    marginTop: theme.spacing.xs
+  },
+  description: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.body,
+    lineHeight: 21,
+    marginTop: theme.spacing.xs
   },
   tabs: {
     flexDirection: 'row',
