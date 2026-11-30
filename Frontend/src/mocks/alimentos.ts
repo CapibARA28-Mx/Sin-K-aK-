@@ -71,38 +71,3 @@ export const foodGuideSections: FoodGuideSection[] = [
     source: 'Fuente: USDA / CDC — Conservación en emergencias'
   }
 ];
-
-export const initialHouseholdFoods: HouseholdFoodItem[] = [
-  {
-    id: 'food-1',
-    name: 'Leche y yogur abiertos',
-    storage: 'Refrigerador',
-    priority: 'alta',
-    note: 'Revisar primero si el apagón supera las 4 horas.',
-    reviewed: false
-  },
-  {
-    id: 'food-2',
-    name: 'Pollo crudo marinado',
-    storage: 'Refrigerador',
-    priority: 'alta',
-    note: 'Perecedero sensible a cambios de temperatura.',
-    reviewed: false
-  },
-  {
-    id: 'food-3',
-    name: 'Salsa casera y guisado cocido',
-    storage: 'Refrigerador',
-    priority: 'media',
-    note: 'Verificar olor y temperatura al restablecer la luz.',
-    reviewed: false
-  },
-  {
-    id: 'food-4',
-    name: 'Verduras y carne congelada',
-    storage: 'Congelador',
-    priority: 'baja',
-    note: 'Mantener la puerta cerrada para conservar el frío.',
-    reviewed: false
-  }
-];
