@@ -387,7 +387,7 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
 
                 <View style={styles.row}>
                   <View style={styles.halfField}>
-                    <Text style={styles.fieldLabel}>Durabilidad guía (días)</Text>
+                    <Text style={styles.fieldLabel}>Durabilidad con luz (días)</Text>
                     <TextInput
                       value={shelfLifeDays}
                       onChangeText={setShelfLifeDays}
@@ -399,7 +399,7 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
                   </View>
                   <View style={styles.halfField}>
                     <Text style={styles.fieldLabel}>
-                      {dateMode === 'dias' ? 'Días en refri' : 'Fecha compra'}
+                      {dateMode === 'dias' ? 'Días ya en refri' : 'Fecha compra'}
                     </Text>
                     {dateMode === 'dias' ? (
                       <TextInput
@@ -455,9 +455,8 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
 
                 <View style={styles.previewCalc}>
                   <Text style={styles.previewCalcText}>
-                    Estimación guía:{' '}
-                    <Text style={styles.previewBold}>{previewStats.remainingLabel}</Text> (caduca
-                    aprox. {previewStats.estimatedExpiryDate})
+                    Con energía: <Text style={styles.previewBold}>{previewStats.remainingLabel}</Text>{' '}
+                    (caduca aprox. {previewStats.estimatedExpiryDate}). Si inicia un apagón, la guía cambiará automáticamente a horas sin energía.
                   </Text>
                 </View>
 
