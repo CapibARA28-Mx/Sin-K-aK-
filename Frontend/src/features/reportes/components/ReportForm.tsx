@@ -17,6 +17,7 @@ type Props = {
 
 export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: Props) {
   const [profileExpanded, setProfileExpanded] = useState(false);
+  const hasProfileData = Boolean(form.numeroServicio.trim() || form.ubicacion.trim());
 
   return (
     <View style={styles.card}>
@@ -29,14 +30,19 @@ export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: 
         <View style={styles.profileToggleLeft}>
           <View style={styles.sectionHeader}>
             <Text style={styles.profileTitle}>Datos de tu perfil (CFE)</Text>
-            <StatusBadge label="Cargado" tone="info" />
+            <StatusBadge
+              label={hasProfileData ? 'Listo' : 'Por completar'}
+              tone={hasProfileData ? 'info' : 'medium'}
+            />
           </View>
           <Text style={styles.profileSummary} numberOfLines={1}>
-            RPU: {form.numeroServicio || 'Sin RPU'} · {form.ubicacion || 'Sin dirección'}
+            {hasProfileData
+              ? `RPU: ${form.numeroServicio || 'Sin RPU'} · ${form.ubicacion || 'Sin dirección'}`
+              : 'Toca aquí para agregar RPU, titular, dirección y teléfono'}
           </Text>
         </View>
         <Text style={styles.profileChevron}>
-          {profileExpanded ? 'Ocultar ▲' : 'Editar ▼'}
+          {profileExpanded ? 'Ocultar ▲' : hasProfileData ? 'Editar ▼' : 'Completar ▼'}
         </Text>
       </Pressable>
 

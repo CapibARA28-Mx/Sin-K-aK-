@@ -19,6 +19,10 @@ export type HouseholdFoodItem = {
   priority: FoodPriority;
   note: string;
   reviewed: boolean;
+  imageUrl?: string;
+  shelfLifeDays: number;
+  daysInStorage: number;
+  purchaseDate?: string;
 };
 
 export const foodSafetyDisclaimer =
