@@ -2,13 +2,23 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBadge } from '../../../components/StatusBadge';
 import type { DashboardStatusConfig } from '../../../mocks/dashboard';
 import { theme } from '../../../theme';
+import { formatOutageClock, formatTimeHHMM } from '../../../utils/outageTimer';
 
 type Props = {
   config: DashboardStatusConfig;
   onToggleMode: () => void;
+  outageStartedAt?: Date | null;
+  elapsedSeconds?: number;
 };
 
-export function StatusHeader({ config, onToggleMode }: Props) {
+export function StatusHeader({
+  config,
+  onToggleMode,
+  outageStartedAt = null,
+  elapsedSeconds = 0
+}: Props) {
+  const isOutageActive = outageStartedAt !== null;
+
   return (
     <View style={styles.card}>
       <View style={styles.topRow}>
@@ -27,12 +37,31 @@ export function StatusHeader({ config, onToggleMode }: Props) {
         </View>
       </View>
 
+      {isOutageActive && (
+        <View style={styles.timerBox}>
+          <View>
+            <Text style={styles.timerCaption}>TIEMPO SIN ENERGÍA</Text>
+            <Text style={styles.timerClock}>{formatOutageClock(elapsedSeconds)}</Text>
+          </View>
+          <View style={styles.timerMeta}>
+            <Text style={styles.timerMetaLabel}>Inicio registrado</Text>
+            <Text style={styles.timerMetaValue}>{formatTimeHHMM(outageStartedAt)} h</Text>
+          </View>
+        </View>
+      )}
+
       <Pressable
         accessibilityRole="button"
         onPress={onToggleMode}
-        style={({ pressed }) => [styles.toggleButton, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.toggleButton,
+          isOutageActive && styles.toggleButtonActive,
+          pressed && styles.pressed
+        ]}
       >
-        <Text style={styles.toggleText}>{config.toggleLabel}</Text>
+        <Text style={[styles.toggleText, isOutageActive && styles.toggleTextActive]}>
+          {config.toggleLabel}
+        </Text>
       </Pressable>
     </View>
   );
@@ -90,9 +119,44 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: theme.typography.caption
   },
+  timerBox: {
+    marginTop: theme.spacing.md,
+    backgroundColor: theme.colors.navy,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  timerCaption: {
+    color: theme.colors.warning,
+    fontSize: theme.typography.caption - 1,
+    fontWeight: '700',
+    letterSpacing: 0.8
+  },
+  timerClock: {
+    color: theme.colors.surface,
+    fontSize: 24,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    marginTop: 2
+  },
+  timerMeta: {
+    alignItems: 'flex-end'
+  },
+  timerMetaLabel: {
+    color: theme.colors.lavenderStrong,
+    fontSize: theme.typography.caption
+  },
+  timerMetaValue: {
+    color: theme.colors.surface,
+    fontSize: theme.typography.body,
+    fontWeight: '700',
+    marginTop: 2
+  },
   toggleButton: {
     marginTop: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm + 2,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.background,
@@ -100,12 +164,19 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     alignItems: 'center'
   },
+  toggleButtonActive: {
+    backgroundColor: theme.colors.priorityHighBg,
+    borderColor: theme.colors.priorityHigh
+  },
   pressed: {
     opacity: 0.75
   },
   toggleText: {
     color: theme.colors.navySelected,
-    fontSize: theme.typography.caption,
+    fontSize: theme.typography.caption + 1,
     fontWeight: '700'
+  },
+  toggleTextActive: {
+    color: theme.colors.priorityHigh
   }
 });
