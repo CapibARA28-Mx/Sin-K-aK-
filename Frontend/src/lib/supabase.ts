@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import * as ImageManipulator from 'expo-image-manipulator';
 
 export const FOOD_IMAGES_BUCKET = 'food-images';
 
@@ -19,29 +20,56 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     })
   : null;
 
+function slugifySegment(value: string): string {
+  const normalized = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return normalized.slice(0, 40) || 'alimento';
+}
+
+export function buildOrderedFoodImagePath(
+  storageLocation: string,
+  foodName: string,
+  itemId: string
+): string {
+  const now = new Date();
+  const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const folder = slugifySegment(storageLocation);
+  const nameSlug = slugifySegment(foodName);
+  const safeId = slugifySegment(itemId);
+  return `foods/${yearMonth}/${folder}/${nameSlug}-${safeId}.png`;
+}
+
 export async function uploadImageToBucket(
   localUri: string,
-  storagePath: string,
-  contentType?: string
+  storagePath: string
 ): Promise<string | null> {
   if (!supabase) return null;
 
-  const lower = localUri.toLowerCase();
-  const detectedMime =
-    contentType ||
-    (lower.endsWith('.png')
-      ? 'image/png'
-      : lower.endsWith('.webp')
-        ? 'image/webp'
-        : 'image/jpeg');
+  // Convierte cualquier formato (.jpg, .heic, etc.) a PNG estándar y optimiza tamaño.
+  const manipulated = await ImageManipulator.manipulateAsync(
+    localUri,
+    [{ resize: { width: 800 } }],
+    {
+      compress: 0.85,
+      format: ImageManipulator.SaveFormat.PNG
+    }
+  );
 
-  const response = await fetch(localUri);
+  const response = await fetch(manipulated.uri);
   const arrayBuffer = await response.arrayBuffer();
+  const bytes = new Uint8Array(arrayBuffer);
+
+  const finalPath = storagePath.replace(/\.[a-z0-9]+$/i, '.png');
 
   const { error } = await supabase.storage
     .from(FOOD_IMAGES_BUCKET)
-    .upload(storagePath, arrayBuffer, {
-      contentType: detectedMime,
+    .upload(finalPath, bytes, {
+      contentType: 'image/png',
+      cacheControl: '3600',
       upsert: true
     });
 
@@ -51,7 +79,7 @@ export async function uploadImageToBucket(
 
   const { data } = supabase.storage
     .from(FOOD_IMAGES_BUCKET)
-    .getPublicUrl(storagePath);
+    .getPublicUrl(finalPath);
 
   return data.publicUrl;
 }
