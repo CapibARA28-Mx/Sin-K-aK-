@@ -22,9 +22,18 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 export async function uploadImageToBucket(
   localUri: string,
   storagePath: string,
-  contentType = 'image/jpeg'
+  contentType?: string
 ): Promise<string | null> {
   if (!supabase) return null;
+
+  const lower = localUri.toLowerCase();
+  const detectedMime =
+    contentType ||
+    (lower.endsWith('.png')
+      ? 'image/png'
+      : lower.endsWith('.webp')
+        ? 'image/webp'
+        : 'image/jpeg');
 
   const response = await fetch(localUri);
   const arrayBuffer = await response.arrayBuffer();
@@ -32,7 +41,7 @@ export async function uploadImageToBucket(
   const { error } = await supabase.storage
     .from(FOOD_IMAGES_BUCKET)
     .upload(storagePath, arrayBuffer, {
-      contentType,
+      contentType: detectedMime,
       upsert: true
     });
 
