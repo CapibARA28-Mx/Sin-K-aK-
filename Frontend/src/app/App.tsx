@@ -16,7 +16,8 @@ import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
 import { theme } from '../theme';
 import { PrototypeProvider } from '../state/PrototypeContext';
-import { initialReviewedModules, usePersistedAppData } from '../state/usePersistedAppData';
+import { initialReviewedModules } from '../state/appData';
+import { usePersistedAppData } from '../state/usePersistedAppData';
 import type { ModuleId } from '../types/module';
 
 export default function App() {

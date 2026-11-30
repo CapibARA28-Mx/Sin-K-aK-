@@ -20,7 +20,7 @@ npm install
 npm run start
 ```
 
-Escanea el código QR con Expo Go en Android. Para comprobar los tipos del proyecto, ejecuta `npm run typecheck` dentro de `Frontend/`.
+Escanea el código QR con Expo Go en Android. Dentro de `Frontend/`, ejecuta `npm run typecheck` para comprobar los tipos y `npm test` para revisar cálculos de alimentos y formatos de teléfono.
 
 El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `Diseño.fig`.
 
