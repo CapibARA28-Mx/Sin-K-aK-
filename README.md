@@ -21,3 +21,11 @@ npm run start
 ```
 
 El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `Diseño.fig`.
+
+## Módulos de esta fase
+
+- **Comunicación:** selección de contactos desde la agenda de Android para guardarlos como prioritarios, acceso al marcador y borrador para SMS o WhatsApp.
+- **Salud:** fichas de necesidades del hogar, equipos médicos eléctricos y acceso al marcador de emergencias. Ofrece orientación general, sin diagnósticos ni tratamientos.
+- **Seguridad:** recomendaciones para antes, durante y después de un apagón, más una lista de preparación.
+
+Los contactos prioritarios se guardan localmente en el teléfono. Las fichas de salud, la lista de seguridad y el borrador del mensaje todavía permanecen en memoria y se pierden al reiniciar la aplicación. Las llamadas y los SMS se abren en las aplicaciones del teléfono y requieren que el usuario los confirme.
