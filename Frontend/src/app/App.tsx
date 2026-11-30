@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLogo } from '../components/BrandLogo';
 import { LumiFloatingBubble } from '../components/LumiFloatingBubble';
 import { OutageStatusBanner } from '../components/OutageStatusBanner';
 import { Sidebar } from '../components/Sidebar';
@@ -16,7 +17,8 @@ import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
 import { theme } from '../theme';
 import { PrototypeProvider } from '../state/PrototypeContext';
-import { initialReviewedModules, usePersistedAppData } from '../state/usePersistedAppData';
+import { initialReviewedModules } from '../state/appData';
+import { usePersistedAppData } from '../state/usePersistedAppData';
 import type { ModuleId } from '../types/module';
 
 export default function App() {
@@ -125,9 +127,12 @@ export default function App() {
           >
             <Text style={styles.menuIcon}>☰</Text>
           </Pressable>
-          <View>
-            <Text style={styles.brand}>Sin K'ak'</Text>
-            <Text style={styles.subtitle}>Preparación ante apagones</Text>
+          <View style={styles.brandRow}>
+            <BrandLogo size={48} />
+            <View style={styles.brandText}>
+              <Text style={styles.brand}>Sin K'ak'</Text>
+              <Text style={styles.subtitle} numberOfLines={1}>Preparación ante apagones</Text>
+            </View>
           </View>
         </View>
         <OutageStatusBanner
@@ -206,6 +211,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: theme.spacing.sm
   },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, flexShrink: 1 },
+  brandText: { flexShrink: 1 },
   menuIcon: { color: theme.colors.surface, fontSize: 24 },
   brand: { color: theme.colors.surface, fontSize: theme.typography.section, fontWeight: '700' },
   subtitle: {

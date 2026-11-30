@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { modules } from '../mocks/modules';
 import { theme } from '../theme';
 import type { ModuleId } from '../types/module';
+import { BrandLogo } from './BrandLogo';
 import { ModuleIcon } from './ModuleIcon';
 
 type Props = {
@@ -21,7 +22,13 @@ export function Sidebar({ current, onClose, onNavigate }: Props) {
     <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar menú" />
     <View style={[styles.drawer, { width: Math.min(300, width * 0.84) }]}>
       <View style={styles.heading}>
-        <View><Text style={styles.brand}>✦  Sin K'ak'</Text><Text style={styles.subtitle}>Preparación ante apagones</Text></View>
+        <View style={styles.brandRow}>
+          <BrandLogo size={50} />
+          <View style={styles.brandText}>
+            <Text style={styles.brand}>Sin K'ak'</Text>
+            <Text style={styles.subtitle} numberOfLines={1}>Preparación ante apagones</Text>
+          </View>
+        </View>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar menú" style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>
       </View>
       <Text style={styles.label}>MÓDULOS</Text>
@@ -56,6 +63,8 @@ const styles = StyleSheet.create({
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(5, 13, 27, 0.55)' },
   drawer: { backgroundColor: theme.colors.navy, height: '100%', paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl + theme.spacing.md, paddingBottom: theme.spacing.md },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: theme.spacing.xl },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, flexShrink: 1 },
+  brandText: { flexShrink: 1 },
   brand: { color: theme.colors.surface, fontSize: theme.typography.section, fontWeight: '700' },
   subtitle: { color: theme.colors.lavenderStrong, fontSize: theme.typography.caption, marginTop: theme.spacing.xs },
   close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

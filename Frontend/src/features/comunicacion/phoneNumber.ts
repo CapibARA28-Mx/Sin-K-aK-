@@ -1,4 +1,4 @@
-import { countries } from './countries';
+import { countries } from './countries.ts';
 
 /** Returns a dialable international number, or null when it cannot be inferred safely. */
 export function normalizePhoneNumber(raw: string, countryCode: string): string | null {

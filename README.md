@@ -4,11 +4,11 @@ Aplicación Android de orientación durante apagones eléctricos.
 
 ## Etapas
 
-1. Frontend: diseño y navegación con datos de ejemplo.
-2. Persistencia de datos y backend.
-3. IA predictiva y asistente.
+1. Frontend Android: módulos, navegación y guardado local de datos. **Etapa actual.**
+2. Backend y base de datos compartida.
+3. IA predictiva y asistente con un modelo de IA.
 
-`Frontend/` contiene la aplicación móvil. `Backend/` queda reservado para el servidor de etapas posteriores.
+`Frontend/` contiene la aplicación móvil. `Backend/` está reservado para un servidor propio en una etapa posterior. El asistente Lumi actual ofrece respuestas basadas en guías escritas en la app; todavía no usa un modelo de IA.
 
 ## Ejecutar el frontend
 
@@ -20,12 +20,22 @@ npm install
 npm run start
 ```
 
+Escanea el código QR con Expo Go en Android. Dentro de `Frontend/`, ejecuta `npm run typecheck` para comprobar los tipos y `npm test` para revisar cálculos de alimentos y formatos de teléfono.
+
 El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `Diseño.fig`.
 
-## Módulos de esta fase
+## Módulos disponibles
 
-- **Comunicación:** selección de contactos desde la agenda de Android para guardarlos como prioritarios, acceso al marcador y borrador para SMS o WhatsApp.
+- **Dashboard:** estado de preparación o apagón, cronómetro y acceso a los módulos.
+- **Comunicación:** hasta cinco contactos prioritarios importados de la agenda o añadidos manualmente; prepara mensajes y abre SMS, WhatsApp o el marcador del teléfono.
 - **Salud:** fichas de necesidades del hogar, equipos médicos eléctricos y acceso al marcador de emergencias. Ofrece orientación general, sin diagnósticos ni tratamientos.
-- **Seguridad:** recomendaciones para antes, durante y después de un apagón, más una lista de preparación.
+- **Seguridad:** recomendaciones para antes, durante y después de un apagón, más un plan de preparación.
+- **Alimentos:** inventario, prioridades de revisión y guía para cortes de energía. La búsqueda opcional en Open Food Facts requiere internet.
+- **Reportes:** borrador y resumen para comunicar una falla a CFE; permite copiar datos y abrir canales externos, pero no envía reportes automáticamente.
+- **Lumi:** acceso a orientación breve basada en respuestas predefinidas dentro de la app.
 
-Los contactos prioritarios se guardan localmente en el teléfono. Las fichas de salud, la lista de seguridad y el borrador del mensaje todavía permanecen en memoria y se pierden al reiniciar la aplicación. Las llamadas y los SMS se abren en las aplicaciones del teléfono y requieren que el usuario los confirme.
+## Datos guardados en el teléfono
+
+Se conservan entre reinicios los contactos prioritarios, las fichas de Salud, el plan de Seguridad, el estado y la hora del apagón, el inventario de Alimentos, el avance del dashboard y el borrador de Reportes. Las fichas de Salud usan el almacenamiento seguro del dispositivo; los demás datos anteriores se guardan en el almacenamiento local de la app. No se sincronizan con otros teléfonos.
+
+El borrador de mensaje y el punto de encuentro de Comunicación, así como la conversación de Lumi, permanecen solo durante la sesión. Las llamadas y los mensajes se abren en las aplicaciones del teléfono y requieren que la persona confirme el envío.
