@@ -1,15 +1,28 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../components/ActionButton';
 import { ModuleHero } from '../../components/ModuleHero';
 import {
   createInitialReportForm,
   type OutageReportForm
 } from '../../mocks/reportes';
 import { theme } from '../../theme';
+import {
+  formatDateDDMMYYYY,
+  formatOutageClock,
+  formatOutageDurationText,
+  formatTimeHHMM
+} from '../../utils/outageTimer';
 import { ReportForm } from './components/ReportForm';
 import { ReportSummaryCard } from './components/ReportSummaryCard';
 
 type ReportesTab = 'formulario' | 'resumen';
+
+type Props = {
+  onBack: () => void;
+  outageStartedAt?: Date | null;
+  elapsedSeconds?: number;
+};
 
 const moduleSteps = [
   'Registra ubicación, hora y falla',
@@ -17,9 +30,14 @@ const moduleSteps = [
   'Reporta en canales oficiales de CFE'
 ];
 
-export function ReportesScreen({ onBack }: { onBack: () => void }) {
+export function ReportesScreen({
+  onBack,
+  outageStartedAt = null,
+  elapsedSeconds = 0
+}: Props) {
   const [activeTab, setActiveTab] = useState<ReportesTab>('formulario');
   const [form, setForm] = useState<OutageReportForm>(createInitialReportForm);
+  const [syncedNotice, setSyncedNotice] = useState(false);
 
   const handleChangeField = <K extends keyof OutageReportForm>(
     field: K,
@@ -30,6 +48,18 @@ export function ReportesScreen({ onBack }: { onBack: () => void }) {
 
   const handleReset = () => {
     setForm(createInitialReportForm());
+    setSyncedNotice(false);
+  };
+
+  const handleSyncOutageTimer = () => {
+    if (!outageStartedAt) return;
+    setForm(prev => ({
+      ...prev,
+      fecha: formatDateDDMMYYYY(outageStartedAt),
+      horaInicio: formatTimeHHMM(outageStartedAt),
+      duracionEstimada: formatOutageDurationText(elapsedSeconds)
+    }));
+    setSyncedNotice(true);
   };
 
   return (
@@ -49,6 +79,27 @@ export function ReportesScreen({ onBack }: { onBack: () => void }) {
         highlightsTitle="En este módulo"
         highlights={moduleSteps}
       />
+
+      {outageStartedAt && (
+        <View style={styles.timerSyncCard}>
+          <Text style={styles.timerSyncLabel}>APAGÓN ACTIVO DETECTADO</Text>
+          <Text style={styles.timerSyncText}>
+            Llevas {formatOutageClock(elapsedSeconds)} sin red (desde las{' '}
+            {formatTimeHHMM(outageStartedAt)} h).
+          </Text>
+          <ActionButton
+            label={
+              syncedNotice
+                ? '✓ Datos del timer aplicados'
+                : 'Usar datos del timer en mi reporte'
+            }
+            onPress={handleSyncOutageTimer}
+            variant="secondary"
+            fullWidth
+            style={styles.timerSyncButton}
+          />
+        </View>
+      )}
 
       <View style={styles.tabs}>
         <Pressable
@@ -97,6 +148,29 @@ const styles = StyleSheet.create({
     color: theme.colors.accentGreen,
     fontSize: theme.typography.body,
     fontWeight: '700'
+  },
+  timerSyncCard: {
+    backgroundColor: theme.colors.food,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.warning,
+    marginBottom: theme.spacing.lg
+  },
+  timerSyncLabel: {
+    color: theme.colors.priorityMedium,
+    fontSize: theme.typography.caption,
+    fontWeight: '700',
+    letterSpacing: 0.8
+  },
+  timerSyncText: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.body,
+    fontWeight: '600',
+    marginTop: theme.spacing.xs
+  },
+  timerSyncButton: {
+    marginTop: theme.spacing.md
   },
   tabs: {
     flexDirection: 'row',
