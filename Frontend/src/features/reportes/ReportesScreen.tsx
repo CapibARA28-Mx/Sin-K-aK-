@@ -65,7 +65,7 @@ export function ReportesScreen({
         <Text style={styles.eyebrow}>REPORTE DE FALLA</Text>
         <Text style={styles.title}>Reportes a CFE</Text>
         <Text style={styles.description}>
-          Registra los datos del apagón y genera un resumen listo para los canales oficiales de CFE.
+          Usa los datos de tu perfil para copiar el reporte limpio en la app o seguir la guía paso a paso al marcar 071.
         </Text>
       </View>
 
