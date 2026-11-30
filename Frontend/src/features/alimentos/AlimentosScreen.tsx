@@ -7,7 +7,7 @@ import { FoodInventorySection } from './components/FoodInventorySection';
 type AlimentosTab = 'guia' | 'inventario';
 
 export function AlimentosScreen({ onBack }: { onBack: () => void }) {
-  const [activeTab, setActiveTab] = useState<AlimentosTab>('guia');
+  const [activeTab, setActiveTab] = useState<AlimentosTab>('inventario');
 
   return (
     <View>
@@ -19,21 +19,11 @@ export function AlimentosScreen({ onBack }: { onBack: () => void }) {
         <Text style={styles.eyebrow}>CONSERVACIÓN SEGURA</Text>
         <Text style={styles.title}>Alimentos</Text>
         <Text style={styles.description}>
-          Consulta recomendaciones confiables y organiza tus alimentos según su prioridad de revisión.
+          Organiza tus alimentos por prioridad de revisión y consulta recomendaciones confiables.
         </Text>
       </View>
 
       <View style={styles.tabs}>
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'guia' }}
-          onPress={() => setActiveTab('guia')}
-          style={[styles.tab, activeTab === 'guia' && styles.tabActive]}
-        >
-          <Text style={[styles.tabText, activeTab === 'guia' && styles.tabTextActive]}>
-            Guía confiable
-          </Text>
-        </Pressable>
         <Pressable
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === 'inventario' }}
@@ -44,9 +34,19 @@ export function AlimentosScreen({ onBack }: { onBack: () => void }) {
             Mis alimentos
           </Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'guia' }}
+          onPress={() => setActiveTab('guia')}
+          style={[styles.tab, activeTab === 'guia' && styles.tabActive]}
+        >
+          <Text style={[styles.tabText, activeTab === 'guia' && styles.tabTextActive]}>
+            Guía confiable
+          </Text>
+        </Pressable>
       </View>
 
-      {activeTab === 'guia' ? <FoodGuideList /> : <FoodInventorySection />}
+      {activeTab === 'inventario' ? <FoodInventorySection /> : <FoodGuideList />}
     </View>
   );
 }
