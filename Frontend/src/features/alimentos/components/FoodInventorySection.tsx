@@ -40,9 +40,9 @@ export function FoodInventorySection({
     <View>
       {outageActive && items.length > 0 && (
         <View style={styles.outageNotice}>
-          <Text style={styles.outageNoticeTitle}>Cálculo en modo apagón</Text>
+          <Text style={styles.outageNoticeTitle}>Revisión durante el apagón</Text>
           <Text style={styles.outageNoticeText}>
-            Las barras muestran el margen guía sin energía (en horas), tomando en cuenta cuántos días llevaba cada alimento antes de irse la luz.
+            Los tiempos indican cuándo revisar la temperatura de los alimentos si las puertas permanecieron cerradas. No indican que un alimento sea seguro para consumir.
           </Text>
         </View>
       )}

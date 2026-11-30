@@ -7,10 +7,7 @@ import {
   type FoodPriority,
   type FoodStorage
 } from '../../../mocks/alimentos';
-import {
-  calculateOutageShelfLifeStats,
-  calculateShelfLifeStats
-} from '../../../mocks/foodCatalog';
+import { calculateShelfLifeStats, getOutageReviewGuidance } from '../../../mocks/foodCatalog';
 import { theme } from '../../../theme';
 
 export type FoodCardItem = {
@@ -44,24 +41,14 @@ export function FoodItemCard({
   const [imageFailed, setImageFailed] = useState(false);
   const meta = foodPriorityMeta[item.priority];
   const normalStats = calculateShelfLifeStats(item.shelfLifeDays, item.daysInStorage);
-  const outageStats = outageActive
-    ? calculateOutageShelfLifeStats(
-        item.shelfLifeDays,
-        item.daysInStorage,
-        item.storage,
-        item.priority,
-        outageElapsedSeconds
-      )
+  const outageGuidance = outageActive
+    ? getOutageReviewGuidance(item.storage, outageElapsedSeconds)
     : null;
 
-  const activePercent = outageStats ? outageStats.percentRemaining : normalStats.percentRemaining;
-  const activeTone = outageStats ? outageStats.tone : normalStats.tone;
-  const activeLabel = outageStats ? outageStats.remainingLabel : normalStats.remainingLabel;
-
   const barColor =
-    activeTone === 'high'
+    normalStats.tone === 'high'
       ? theme.colors.priorityHigh
-      : activeTone === 'medium'
+      : normalStats.tone === 'medium'
         ? theme.colors.warning
         : theme.colors.priorityLow;
 
@@ -89,35 +76,47 @@ export function FoodItemCard({
             {item.name}
           </Text>
           <Text style={styles.metaDate}>
-            {outageStats
-              ? `Sin energía (guía máx. ${outageStats.maxOutageHours} h) · ${outageStats.preOutageNote}`
+            {outageGuidance
+              ? `Sin energía · ${item.storage} · antes del apagón: ${normalStats.remainingLabel}`
               : `Con energía · Caduca aprox. ${normalStats.estimatedExpiryDate}${item.purchaseDate ? ` · Compra: ${item.purchaseDate}` : ''}`}
           </Text>
         </View>
       </View>
 
-      <View style={styles.durabilityBlock}>
+      {outageGuidance ? (
+        <View style={styles.outageReview}>
+          <Text style={styles.outageReviewTitle}>{outageGuidance.label}</Text>
+          <Text style={styles.outageReviewText}>
+            {item.storage === 'Congelador'
+              ? 'Referencia para congelador medio lleno y cerrado. Uno lleno puede conservar el frío hasta 48 h.'
+              : 'Referencia para refrigerador cerrado. Si se abrió o el alimento se calentó, revísalo antes.'}
+          </Text>
+          <Text style={styles.outageReviewText}>
+            El tiempo no confirma si este alimento es seguro. Comprueba su temperatura antes de conservarlo o consumirlo.
+          </Text>
+        </View>
+      ) : <View style={styles.durabilityBlock}>
         <View style={styles.durabilityBarTrack}>
           <View
             style={[
               styles.durabilityBarFill,
-              { width: `${activePercent}%`, backgroundColor: barColor }
+              { width: `${normalStats.percentRemaining}%`, backgroundColor: barColor }
             ]}
           />
         </View>
         <Text
           style={[
             styles.remainingText,
-            activeTone === 'high'
+            normalStats.tone === 'high'
               ? styles.textHigh
-              : activeTone === 'medium'
+              : normalStats.tone === 'medium'
                 ? styles.textMedium
                 : styles.textLow
           ]}
         >
-          {activeLabel}
+          {normalStats.remainingLabel}
         </Text>
-      </View>
+      </View>}
 
       {item.note !== '' && <Text style={styles.note}>{item.note}</Text>}
 
@@ -206,6 +205,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.sm + 2,
     marginTop: theme.spacing.md
+  },
+  outageReview: {
+    backgroundColor: theme.colors.food,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.sm,
+    marginTop: theme.spacing.md
+  },
+  outageReviewTitle: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.body,
+    fontWeight: '700'
+  },
+  outageReviewText: {
+    color: theme.colors.text,
+    fontSize: theme.typography.caption + 1,
+    lineHeight: 19,
+    marginTop: theme.spacing.xs
   },
   durabilityBarTrack: {
     flex: 1,

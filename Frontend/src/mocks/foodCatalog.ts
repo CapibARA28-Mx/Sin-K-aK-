@@ -21,13 +21,10 @@ export type ShelfLifeCalculation = {
   tone: 'high' | 'medium' | 'low';
 };
 
-export type OutageShelfLifeCalculation = {
-  maxOutageHours: number;
-  remainingMinutes: number;
-  percentRemaining: number;
-  remainingLabel: string;
-  preOutageNote: string;
-  tone: 'high' | 'medium' | 'low';
+export type OutageReviewGuidance = {
+  reviewAfterHours: number;
+  reviewNow: boolean;
+  label: string;
 };
 
 // Referencias de durabilidad basadas en USDA FoodKeeper (FSIS).
@@ -49,7 +46,7 @@ export const usdaFoodCatalog: FoodCatalogItem[] = [
     refrigeratorDays: 21,
     freezerDays: 60,
     defaultPriority: 'alta',
-    tip: 'Mantener refrigerado; desechar si presenta olor ácido anormal o separación excesiva.',
+    tip: 'Mantener refrigerado; tras un apagón, revisa la temperatura. El olor no confirma que sea seguro.',
     imageUrl: 'https://www.themealdb.com/images/ingredients/Yogurt-Small.png'
   },
   {
@@ -79,7 +76,7 @@ export const usdaFoodCatalog: FoodCatalogItem[] = [
     refrigeratorDays: 5,
     freezerDays: 180,
     defaultPriority: 'alta',
-    tip: 'Revisar olor y textura si pasó más de 4 horas sin refrigeración.',
+    tip: 'Tras un apagón, revisa la temperatura; el olor y la textura no confirman que sea seguro.',
     imageUrl: 'https://www.themealdb.com/images/ingredients/Beef-Small.png'
   },
   {
@@ -99,7 +96,7 @@ export const usdaFoodCatalog: FoodCatalogItem[] = [
     refrigeratorDays: 14,
     freezerDays: 60,
     defaultPriority: 'alta',
-    tip: 'Desechar si se siente viscoso o cambia de olor.',
+    tip: 'Si perdió la cadena de frío, revisa la temperatura; no dependas solo del olor o la textura.',
     imageUrl: 'https://www.themealdb.com/images/ingredients/Ham-Small.png'
   },
   {
@@ -227,65 +224,20 @@ export function calculateShelfLifeStats(
   };
 }
 
-export function getOutageSafeHours(
+export function getOutageReviewGuidance(
   storage: FoodStorage,
-  priority: FoodPriority
-): number {
-  if (storage === 'Congelador') return 24;
-  if (priority === 'alta') return 4;
-  if (priority === 'media') return 6;
-  return 8;
-}
-
-export function calculateOutageShelfLifeStats(
-  shelfLifeDays: number,
-  daysInStorage: number,
-  storage: FoodStorage,
-  priority: FoodPriority,
   outageElapsedSeconds: number
-): OutageShelfLifeCalculation {
-  const normalStats = calculateShelfLifeStats(shelfLifeDays, daysInStorage);
-  const baseHours = getOutageSafeHours(storage, priority);
-
-  // Si antes del apagón el alimento ya estaba por caducar, reducimos el margen guía de revisión.
-  const freshnessFactor =
-    normalStats.remainingDays <= 0
-      ? 0.5
-      : normalStats.percentRemaining <= 25
-        ? 0.75
-        : 1;
-
-  const maxOutageHours = Math.max(1, Math.round(baseHours * freshnessFactor));
-  const maxMinutes = maxOutageHours * 60;
-  const elapsedMinutes = Math.floor(Math.max(0, outageElapsedSeconds) / 60);
-  const remainingMinutes = maxMinutes - elapsedMinutes;
-  const percentRemaining = Math.max(
-    0,
-    Math.min(100, Math.round((remainingMinutes / maxMinutes) * 100))
-  );
-
-  let remainingLabel = 'Revisar ahora';
-  if (remainingMinutes > 0) {
-    const hrs = Math.floor(remainingMinutes / 60);
-    const mins = remainingMinutes % 60;
-    remainingLabel =
-      hrs > 0 ? `${hrs} h ${mins} min sin luz` : `${mins} min sin luz`;
-  }
-
-  const tone: 'high' | 'medium' | 'low' =
-    percentRemaining <= 25 ? 'high' : percentRemaining <= 55 ? 'medium' : 'low';
-
-  const preOutageNote =
-    normalStats.remainingDays <= 0
-      ? 'Ya requería revisión antes del apagón'
-      : `Antes del apagón: ${normalStats.remainingLabel}`;
-
+): OutageReviewGuidance {
+  // Referencia para aparatos cerrados: refrigerador 4 h; congelador medio lleno 24 h.
+  // Es un momento para revisar, no una garantía de inocuidad del alimento.
+  const reviewAfterHours = storage === 'Congelador' ? 24 : 4;
+  const elapsedHours = Math.max(0, outageElapsedSeconds) / 3600;
+  const reviewNow = elapsedHours >= reviewAfterHours;
   return {
-    maxOutageHours,
-    remainingMinutes,
-    percentRemaining,
-    remainingLabel,
-    preOutageNote,
-    tone
+    reviewAfterHours,
+    reviewNow,
+    label: reviewNow
+      ? 'Revisa la temperatura ahora'
+      : `Revisa al llegar a ${reviewAfterHours} h sin luz`
   };
 }
