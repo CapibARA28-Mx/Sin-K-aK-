@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
+import { StatusBadge } from '../../../components/StatusBadge';
 import {
   quickFailurePresets,
   type OutageReportForm
@@ -16,19 +17,72 @@ type Props = {
 export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: Props) {
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Datos de la interrupción eléctrica</Text>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.title}>Datos de tu servicio (CFE)</Text>
+        <StatusBadge label="Desde perfil" tone="info" />
+      </View>
       <Text style={styles.subtitle}>
-        Completa los datos disponibles para generar un resumen claro y listo para reportar a CFE.
+        Estos datos se cargan por defecto desde tu perfil del hogar. Puedes ajustarlos si reportas otro domicilio.
       </Text>
 
-      <Text style={styles.label}>Ubicación *</Text>
+      <Text style={styles.label}>Número de servicio / RPU (12 dígitos) *</Text>
+      <TextInput
+        value={form.numeroServicio}
+        onChangeText={value => onChangeField('numeroServicio', value)}
+        placeholder="Ej. 123456789012"
+        placeholderTextColor={theme.colors.textMuted}
+        keyboardType="number-pad"
+        style={styles.input}
+      />
+
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <Text style={styles.label}>Titular</Text>
+          <TextInput
+            value={form.titular}
+            onChangeText={value => onChangeField('titular', value)}
+            placeholder="Nombre del titular"
+            placeholderTextColor={theme.colors.textMuted}
+            style={styles.input}
+          />
+        </View>
+        <View style={styles.halfField}>
+          <Text style={styles.label}>Teléfono de contacto</Text>
+          <TextInput
+            value={form.telefonoContacto}
+            onChangeText={value => onChangeField('telefonoContacto', value)}
+            placeholder="10 dígitos"
+            placeholderTextColor={theme.colors.textMuted}
+            keyboardType="phone-pad"
+            style={styles.input}
+          />
+        </View>
+      </View>
+
+      <Text style={styles.label}>Dirección completa *</Text>
       <TextInput
         value={form.ubicacion}
         onChangeText={value => onChangeField('ubicacion', value)}
-        placeholder="Ej. Calle Reforma #120, Col. Centro, entre Juárez e Hidalgo"
+        placeholder="Calle, número, entre calles, colonia y C.P."
         placeholderTextColor={theme.colors.textMuted}
         style={styles.input}
       />
+
+      <Text style={styles.label}>Referencia visual</Text>
+      <TextInput
+        value={form.referenciaVisual}
+        onChangeText={value => onChangeField('referenciaVisual', value)}
+        placeholder="Ej. Casa blanca junto a farmacia"
+        placeholderTextColor={theme.colors.textMuted}
+        style={styles.input}
+      />
+
+      <View style={styles.divider} />
+
+      <Text style={styles.title}>Datos de la interrupción eléctrica</Text>
+      <Text style={styles.subtitle}>
+        Completa los detalles de la falla para preparar el texto de la app o el guion de llamada al 071.
+      </Text>
 
       <View style={styles.row}>
         <View style={styles.halfField}>
@@ -94,7 +148,7 @@ export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: 
       <TextInput
         value={form.observaciones}
         onChangeText={value => onChangeField('observaciones', value)}
-        placeholder="Ej. Hay personas que requieren equipo médico, poste cercano, referencia visual..."
+        placeholder="Ej. Hay personas que requieren equipo médico, poste cercano..."
         placeholderTextColor={theme.colors.textMuted}
         multiline
         numberOfLines={3}
@@ -103,12 +157,12 @@ export function ReportForm({ form, onChangeField, onGenerateSummary, onReset }: 
 
       <View style={styles.actions}>
         <ActionButton
-          label="Ver resumen para CFE →"
+          label="Preparar reporte (App / 071) →"
           onPress={onGenerateSummary}
           fullWidth
         />
         <ActionButton
-          label="Limpiar formulario"
+          label="Restablecer datos del perfil"
           onPress={onReset}
           variant="outline"
           fullWidth
@@ -126,6 +180,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs
+  },
   title: {
     color: theme.colors.text,
     fontSize: theme.typography.section,
@@ -136,7 +197,12 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption + 1,
     lineHeight: 18,
     marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.md
+    marginBottom: theme.spacing.sm
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: theme.spacing.lg
   },
   label: {
     color: theme.colors.text,
