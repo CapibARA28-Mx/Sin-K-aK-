@@ -43,31 +43,59 @@ export function buildOrderedFoodImagePath(
   return `foods/${yearMonth}/${folder}/${nameSlug}-${safeId}.png`;
 }
 
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const cleaned = base64.replace(/[^A-Za-z0-9+/]/g, '');
+  const len = cleaned.length;
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  const byteLength = Math.floor((len * 3) / 4) - padding;
+  const bytes = new Uint8Array(byteLength);
+  let p = 0;
+
+  for (let i = 0; i < len; i += 4) {
+    const c1 = chars.indexOf(cleaned[i]);
+    const c2 = chars.indexOf(cleaned[i + 1]);
+    const c3 = i + 2 < len ? chars.indexOf(cleaned[i + 2]) : 0;
+    const c4 = i + 3 < len ? chars.indexOf(cleaned[i + 3]) : 0;
+    const triplet = (c1 << 18) | (c2 << 12) | (c3 << 6) | c4;
+
+    if (p < byteLength) bytes[p++] = (triplet >> 16) & 255;
+    if (p < byteLength) bytes[p++] = (triplet >> 8) & 255;
+    if (p < byteLength) bytes[p++] = triplet & 255;
+  }
+
+  return bytes.buffer;
+}
+
 export async function uploadImageToBucket(
   localUri: string,
   storagePath: string
 ): Promise<string | null> {
-  if (!supabase) return null;
+  if (!supabase) {
+    throw new Error('Supabase no está configurado en .env');
+  }
 
-  // Convierte cualquier formato (.jpg, .heic, etc.) a PNG estándar y optimiza tamaño.
+  // Convierte cualquier formato (.jpg, .heic, etc.) a PNG estándar con base64 directo (100% compatible con Android/Hermes).
   const manipulated = await ImageManipulator.manipulateAsync(
     localUri,
     [{ resize: { width: 800 } }],
     {
       compress: 0.85,
-      format: ImageManipulator.SaveFormat.PNG
+      format: ImageManipulator.SaveFormat.PNG,
+      base64: true
     }
   );
 
-  const response = await fetch(manipulated.uri);
-  const arrayBuffer = await response.arrayBuffer();
-  const bytes = new Uint8Array(arrayBuffer);
+  if (!manipulated.base64) {
+    throw new Error('No se pudo leer la imagen convertida.');
+  }
 
+  const arrayBuffer = base64ToArrayBuffer(manipulated.base64);
   const finalPath = storagePath.replace(/\.[a-z0-9]+$/i, '.png');
 
   const { error } = await supabase.storage
     .from(FOOD_IMAGES_BUCKET)
-    .upload(finalPath, bytes, {
+    .upload(finalPath, arrayBuffer, {
       contentType: 'image/png',
       cacheControl: '3600',
       upsert: true

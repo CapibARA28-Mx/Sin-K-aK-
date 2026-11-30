@@ -224,10 +224,11 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
           const orderedPath = buildOrderedFoodImagePath(storage, trimmed, itemId);
           const uploadedUrl = await uploadImageToBucket(localImageUri, orderedPath);
           finalImageUrl = uploadedUrl ?? localImageUri;
-        } catch {
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'Error de red o permisos';
           Alert.alert(
             'Imagen guardada solo en este teléfono',
-            'No se pudo subir la imagen a la nube ahora; se guardó localmente.'
+            `No se pudo subir al bucket (${reason}). Se guardó localmente.`
           );
           finalImageUrl = localImageUri;
         } finally {
