@@ -1,7 +1,10 @@
-// Colores muestreados de la vista previa de CONTEXTO/Diseño.fig.
+// Colores muestreados de la vista previa de CONTEXTO/Diseño.fig
+// y tonos semánticos para prioridades, estados y componentes base.
 export const colors = {
   navy: '#10213F',
   navyMuted: '#1E2E4A',
+  navyCard: '#1A2C4E',
+  navyBorder: '#2C3F66',
   navySelected: '#24305D',
   background: '#F5F7F9',
   surface: '#FFFFFF',
@@ -10,10 +13,20 @@ export const colors = {
   text: '#10213F',
   textMuted: '#828C9C',
   border: '#EBEEF1',
+  inputBorder: '#D5DCE4',
   health: '#FFE8E6',
   food: '#FFF3DC',
   safety: '#E7F0FF',
   communication: '#EEE8FF',
   reports: '#E8EEF5',
-  warning: '#FFD85A'
+  warning: '#FFD85A',
+  accentGreen: '#1E7E6C',
+  priorityHigh: '#C53030',
+  priorityHighBg: '#FDECEC',
+  priorityMedium: '#B7791F',
+  priorityMediumBg: '#FEF6E4',
+  priorityLow: '#2E7D5B',
+  priorityLowBg: '#E9F7F1',
+  infoText: '#31427A',
+  infoBg: '#EEF2FF'
 } as const;
