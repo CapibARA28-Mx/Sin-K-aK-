@@ -7,7 +7,10 @@ import {
   type FoodPriority,
   type FoodStorage
 } from '../../../mocks/alimentos';
-import { calculateShelfLifeStats } from '../../../mocks/foodCatalog';
+import {
+  calculateOutageShelfLifeStats,
+  calculateShelfLifeStats
+} from '../../../mocks/foodCatalog';
 import { theme } from '../../../theme';
 
 export type FoodCardItem = {
@@ -25,19 +28,40 @@ export type FoodCardItem = {
 
 type Props = {
   item: FoodCardItem;
+  outageActive?: boolean;
+  outageElapsedSeconds?: number;
   onToggleReviewed: (id: string) => void;
   onRemove: (id: string) => void;
 };
 
-export function FoodItemCard({ item, onToggleReviewed, onRemove }: Props) {
+export function FoodItemCard({
+  item,
+  outageActive = false,
+  outageElapsedSeconds = 0,
+  onToggleReviewed,
+  onRemove
+}: Props) {
   const [imageFailed, setImageFailed] = useState(false);
   const meta = foodPriorityMeta[item.priority];
-  const stats = calculateShelfLifeStats(item.shelfLifeDays, item.daysInStorage);
+  const normalStats = calculateShelfLifeStats(item.shelfLifeDays, item.daysInStorage);
+  const outageStats = outageActive
+    ? calculateOutageShelfLifeStats(
+        item.shelfLifeDays,
+        item.daysInStorage,
+        item.storage,
+        item.priority,
+        outageElapsedSeconds
+      )
+    : null;
+
+  const activePercent = outageStats ? outageStats.percentRemaining : normalStats.percentRemaining;
+  const activeTone = outageStats ? outageStats.tone : normalStats.tone;
+  const activeLabel = outageStats ? outageStats.remainingLabel : normalStats.remainingLabel;
 
   const barColor =
-    stats.tone === 'high'
+    activeTone === 'high'
       ? theme.colors.priorityHigh
-      : stats.tone === 'medium'
+      : activeTone === 'medium'
         ? theme.colors.warning
         : theme.colors.priorityLow;
 
@@ -65,8 +89,9 @@ export function FoodItemCard({ item, onToggleReviewed, onRemove }: Props) {
             {item.name}
           </Text>
           <Text style={styles.metaDate}>
-            Caducidad guía: {stats.estimatedExpiryDate}
-            {item.purchaseDate ? ` · Compra: ${item.purchaseDate}` : ''}
+            {outageStats
+              ? `Sin energía (guía máx. ${outageStats.maxOutageHours} h) · ${outageStats.preOutageNote}`
+              : `Con energía · Caduca aprox. ${normalStats.estimatedExpiryDate}${item.purchaseDate ? ` · Compra: ${item.purchaseDate}` : ''}`}
           </Text>
         </View>
       </View>
@@ -76,21 +101,21 @@ export function FoodItemCard({ item, onToggleReviewed, onRemove }: Props) {
           <View
             style={[
               styles.durabilityBarFill,
-              { width: `${stats.percentRemaining}%`, backgroundColor: barColor }
+              { width: `${activePercent}%`, backgroundColor: barColor }
             ]}
           />
         </View>
         <Text
           style={[
             styles.remainingText,
-            stats.tone === 'high'
+            activeTone === 'high'
               ? styles.textHigh
-              : stats.tone === 'medium'
+              : activeTone === 'medium'
                 ? styles.textMedium
                 : styles.textLow
           ]}
         >
-          {stats.remainingLabel}
+          {activeLabel}
         </Text>
       </View>
 
