@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LumiFloatingBubble } from '../components/LumiFloatingBubble';
 import { OutageStatusBanner } from '../components/OutageStatusBanner';
@@ -9,8 +9,6 @@ import { ComunicacionScreen } from '../features/comunicacion/ComunicacionScreen'
 import { type TrackedModuleId } from '../features/dashboard/components/ModuleRingsSection';
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
-import { LumiButton } from '../components/LumiButton';
-import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
@@ -52,14 +50,11 @@ export default function App() {
     setFoodItems(prev => prev.filter(item => item.id !== id));
   };
 
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [lumiHintVisible, setLumiHintVisible] = useState(false);
-  const dashboardVisits = useRef(0);
   const onBack = () => setScreen('dashboard');
   const onNavigate = (next: ModuleId) => {
     setScreen(next);
     setSidebarOpen(false);
-    if (next !== 'dashboard') {
+    if (next !== 'dashboard' && next !== 'asistente') {
       setReviewedModules(prev => ({ ...prev, [next]: true }));
     }
   };
@@ -90,21 +85,6 @@ export default function App() {
   }, [outageStartedAt]);
 
   useEffect(() => {
-    if (screen !== 'dashboard') { setLumiHintVisible(false); return; }
-    dashboardVisits.current += 1;
-    if ((dashboardVisits.current - 1) % 3 !== 0) return;
-    setLumiHintVisible(true);
-    const timeout = setTimeout(() => setLumiHintVisible(false), 3500);
-    return () => clearTimeout(timeout);
-  }, [screen]);
-
-  useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => { shown.remove(); hidden.remove(); };
-  }, []);
-
-  useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (sidebarOpen) {
         setSidebarOpen(false);
@@ -121,6 +101,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <PrototypeProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle="light-content" />
         <View style={styles.header}>
@@ -160,6 +141,7 @@ export default function App() {
           {screen === 'salud' && <SaludScreen onBack={onBack} />}
           {screen === 'seguridad' && <SeguridadScreen onBack={onBack} />}
           {screen === 'comunicacion' && <ComunicacionScreen onBack={onBack} />}
+          {screen === 'asistente' && <AsistenteScreen onBack={onBack} onNavigate={onNavigate} />}
           {screen === 'alimentos' && (
             <AlimentosScreen
               onBack={onBack}
@@ -179,31 +161,14 @@ export default function App() {
             />
           )}
         </ScrollView>
-        <LumiFloatingBubble onNavigate={onNavigate} outageActive={mode === 'apagon'} />
+        {screen !== 'asistente' && <LumiFloatingBubble onNavigate={onNavigate} outageActive={mode === 'apagon'} />}
         {sidebarOpen && (
           <Sidebar current={screen} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} />
         )}
       </SafeAreaView>
+      </PrototypeProvider>
     </SafeAreaProvider>
   );
-  return <SafeAreaProvider><PrototypeProvider><SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-    <StatusBar barStyle="light-content" />
-    <View style={styles.header}>
-      <Pressable onPress={() => setSidebarOpen(true)} accessibilityRole="button" accessibilityLabel="Abrir menú" style={styles.menuButton}><Text style={styles.menuIcon}>☰</Text></Pressable>
-      <View><Text style={styles.brand}>Sin K'ak'</Text><Text style={styles.subtitle}>Preparación ante apagones</Text></View>
-    </View>
-    <ScrollView key={screen} style={styles.scroll} contentContainerStyle={[styles.content, screen !== 'asistente' && styles.contentWithLumi]}>
-      {screen === 'dashboard' && <DashboardScreen onNavigate={onNavigate} />}
-      {screen === 'asistente' && <AsistenteScreen onBack={onBack} onNavigate={onNavigate} />}
-      {screen === 'salud' && <SaludScreen onBack={onBack} />}
-      {screen === 'seguridad' && <SeguridadScreen onBack={onBack} />}
-      {screen === 'comunicacion' && <ComunicacionScreen onBack={onBack} />}
-      {screen === 'alimentos' && <AlimentosScreen onBack={onBack} />}
-      {screen === 'reportes' && <ReportesScreen onBack={onBack} />}
-    </ScrollView>
-    {screen !== 'asistente' && !sidebarOpen && !keyboardVisible && <LumiButton showLabel={lumiHintVisible} onPress={() => onNavigate('asistente')} />}
-    {sidebarOpen && <Sidebar current={screen} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} />}
-  </SafeAreaView></PrototypeProvider></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
@@ -231,7 +196,4 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs
   },
   content: { padding: theme.spacing.lg, paddingBottom: 96 }
-  subtitle: { color: theme.colors.lavenderStrong, fontSize: theme.typography.caption, marginTop: theme.spacing.xs },
-  content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.xl },
-  contentWithLumi: { paddingBottom: 112 }
 });

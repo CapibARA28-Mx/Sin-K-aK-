@@ -132,6 +132,12 @@ export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) 
               onPress={() => handleGoToModule(selectedPrompt.target)}
               fullWidth
             />
+            <ActionButton
+              label="Abrir asistente →"
+              onPress={() => handleGoToModule('asistente')}
+              variant="secondary"
+              fullWidth
+            />
           </View>
         </View>
       </Modal>

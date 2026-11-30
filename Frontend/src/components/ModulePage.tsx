@@ -1,11 +1,12 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme';
+import { BackToHome } from './BackToHome';
 
 type Props = { title: string; description: string; items: string[]; onBack: () => void };
 
 export function ModulePage({ title, description, items, onBack }: Props) {
   return <View>
-    <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.back}>← Inicio</Text></Pressable>
+    <BackToHome onPress={onBack} />
     <Text style={styles.eyebrow}>MÓDULO</Text>
     <Text style={styles.title}>{title}</Text>
     <Text style={styles.description}>{description}</Text>
@@ -14,7 +15,6 @@ export function ModulePage({ title, description, items, onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  back: { color: theme.colors.navy, fontWeight: '700', marginBottom: theme.spacing.xl },
   eyebrow: { color: theme.colors.textMuted, fontSize: theme.typography.caption, fontWeight: '700', letterSpacing: 1 },
   title: { color: theme.colors.text, fontSize: theme.typography.title, fontWeight: '700', marginTop: theme.spacing.sm },
   description: { color: theme.colors.textMuted, fontSize: theme.typography.body, lineHeight: 22, marginTop: theme.spacing.sm, marginBottom: theme.spacing.lg },

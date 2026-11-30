@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { theme } from '../theme';
+import { BackToHome } from './BackToHome';
 
 export function FeatureHeader({ label, title, description, onBack }: { label: string; title: string; description: string; onBack: () => void }) {
   return <View style={styles.header}>
-    <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.back}>← Inicio</Text></Pressable>
+    <BackToHome onPress={onBack} />
     <Text style={styles.eyebrow}>{label.toUpperCase()}</Text>
     <Text style={styles.title}>{title}</Text>
     <Text style={styles.description}>{description}</Text>
@@ -65,7 +66,6 @@ export const featureStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   header: { marginBottom: theme.spacing.lg },
-  back: { color: theme.colors.navy, fontWeight: '700', marginBottom: theme.spacing.xl },
   eyebrow: { color: theme.colors.navySelected, fontSize: theme.typography.caption, fontWeight: '700', letterSpacing: 1 },
   title: { color: theme.colors.text, fontSize: theme.typography.title, fontWeight: '700', marginTop: theme.spacing.sm },
   description: { color: theme.colors.textMuted, fontSize: theme.typography.body, lineHeight: 22, marginTop: theme.spacing.sm },

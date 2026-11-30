@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../components/ActionButton';
+import { BackToHome } from '../../components/BackToHome';
 import {
   createInitialReportForm,
   type OutageReportForm
@@ -70,9 +71,7 @@ export function ReportesScreen({
 
   return (
     <View>
-      <Pressable accessibilityRole="button" onPress={onBack} style={styles.backButton}>
-        <Text style={styles.backText}>← Volver al inicio</Text>
-      </Pressable>
+      <BackToHome onPress={onBack} />
 
       <View style={styles.header}>
         <Text style={styles.eyebrow}>REPORTE DE FALLA</Text>
@@ -141,16 +140,6 @@ export function ReportesScreen({
 }
 
 const styles = StyleSheet.create({
-  backButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: theme.spacing.xs,
-    marginBottom: theme.spacing.sm
-  },
-  backText: {
-    color: theme.colors.accentGreen,
-    fontSize: theme.typography.body,
-    fontWeight: '700'
-  },
   header: {
     marginBottom: theme.spacing.lg
   },

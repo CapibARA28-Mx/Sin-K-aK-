@@ -7,6 +7,7 @@ type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 const moduleIconMap: Record<ModuleId, IoniconName> = {
   dashboard: 'grid-outline',
+  asistente: 'sparkles-outline',
   salud: 'medkit-outline',
   alimentos: 'restaurant-outline',
   seguridad: 'shield-checkmark-outline',

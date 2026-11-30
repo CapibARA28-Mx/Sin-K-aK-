@@ -70,7 +70,7 @@ export const dashboardStatusMap: Record<HomeStatusMode, DashboardStatusConfig> =
 
 export const moduleProgressByMode: Record<
   HomeStatusMode,
-  Record<Exclude<ModuleId, 'dashboard'>, ModuleRingStatus>
+  Record<Exclude<ModuleId, 'dashboard' | 'asistente'>, ModuleRingStatus>
 > = {
   preparacion: {
     salud: { progress: 60, statusLabel: 'Por configurar', urgent: false },
