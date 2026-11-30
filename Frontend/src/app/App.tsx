@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '../components/BrandLogo';
@@ -13,8 +13,10 @@ import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
+import { deleteImageFromBucket } from '../lib/supabase';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
+import { cleanupLongExpiredFoodImages } from '../services/supabaseSync';
 import { theme } from '../theme';
 import { PrototypeProvider } from '../state/PrototypeContext';
 import { initialReviewedModules } from '../state/appData';
@@ -31,6 +33,7 @@ export default function App() {
   const [screen, setScreen] = useState<ModuleId>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const expiredCleanupRan = useRef(false);
 
   const handleAddFoodItem = (newItem: HouseholdFoodItem) => {
     setData(prev => ({ ...prev, foodItems: [newItem, ...prev.foodItems] }));
@@ -43,8 +46,27 @@ export default function App() {
   };
 
   const handleRemoveFoodItem = (id: string) => {
+    const target = foodItems.find(item => item.id === id);
+    if (target?.imageUrl) {
+      void deleteImageFromBucket(target.imageUrl);
+    }
     setData(prev => ({ ...prev, foodItems: prev.foodItems.filter(item => item.id !== id) }));
   };
+
+  useEffect(() => {
+    if (!loaded || expiredCleanupRan.current) return;
+    expiredCleanupRan.current = true;
+    void cleanupLongExpiredFoodImages(foodItems).then(({ cleanedIds }) => {
+      if (cleanedIds.length === 0) return;
+      const cleanedSet = new Set(cleanedIds);
+      setData(prev => ({
+        ...prev,
+        foodItems: prev.foodItems.map(item =>
+          cleanedSet.has(item.id) ? { ...item, imageUrl: undefined } : item
+        )
+      }));
+    });
+  }, [loaded, foodItems, setData]);
 
   const handleChangeReportForm = (next: OutageReportForm) => {
     setData(prev => ({ ...prev, reportForm: next }));
