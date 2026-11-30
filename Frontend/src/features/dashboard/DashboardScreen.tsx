@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { BrandLogo } from '../../components/BrandLogo';
 import {
   dashboardStatusMap,
   type HomeStatusMode
@@ -35,8 +36,13 @@ export function DashboardScreen({
   return (
     <View>
       <View style={styles.intro}>
-        <Text style={styles.eyebrow}>{statusConfig.eyebrow}</Text>
-        <Text style={styles.title}>{statusConfig.title}</Text>
+        <View style={styles.introHeader}>
+          <BrandLogo size={64} />
+          <View style={styles.introTitle}>
+            <Text style={styles.eyebrow}>{statusConfig.eyebrow}</Text>
+            <Text style={styles.title}>{statusConfig.title}</Text>
+          </View>
+        </View>
         <Text style={styles.description}>{statusConfig.description}</Text>
       </View>
 
@@ -61,6 +67,8 @@ const styles = StyleSheet.create({
   intro: {
     marginBottom: theme.spacing.md
   },
+  introHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  introTitle: { flex: 1 },
   eyebrow: {
     color: theme.colors.navySelected,
     fontSize: theme.typography.caption,
