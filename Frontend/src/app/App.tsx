@@ -11,6 +11,7 @@ import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
+import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { HomeStatusMode } from '../mocks/dashboard';
 import { theme } from '../theme';
 import type { ModuleId } from '../types/module';
@@ -31,6 +32,21 @@ export default function App() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [reviewedModules, setReviewedModules] =
     useState<Record<TrackedModuleId, boolean>>(initialReviewedModules);
+  const [foodItems, setFoodItems] = useState<HouseholdFoodItem[]>([]);
+
+  const handleAddFoodItem = (newItem: HouseholdFoodItem) => {
+    setFoodItems(prev => [newItem, ...prev]);
+  };
+
+  const handleToggleFoodReviewed = (id: string) => {
+    setFoodItems(prev =>
+      prev.map(item => (item.id === id ? { ...item, reviewed: !item.reviewed } : item))
+    );
+  };
+
+  const handleRemoveFoodItem = (id: string) => {
+    setFoodItems(prev => prev.filter(item => item.id !== id));
+  };
 
   const onBack = () => setScreen('dashboard');
   const onNavigate = (next: ModuleId) => {
@@ -122,7 +138,17 @@ export default function App() {
           {screen === 'salud' && <SaludScreen onBack={onBack} />}
           {screen === 'seguridad' && <SeguridadScreen onBack={onBack} />}
           {screen === 'comunicacion' && <ComunicacionScreen onBack={onBack} />}
-          {screen === 'alimentos' && <AlimentosScreen onBack={onBack} />}
+          {screen === 'alimentos' && (
+            <AlimentosScreen
+              onBack={onBack}
+              items={foodItems}
+              outageActive={mode === 'apagon'}
+              outageElapsedSeconds={elapsedSeconds}
+              onAddItem={handleAddFoodItem}
+              onToggleReviewed={handleToggleFoodReviewed}
+              onRemoveItem={handleRemoveFoodItem}
+            />
+          )}
           {screen === 'reportes' && (
             <ReportesScreen
               onBack={onBack}
