@@ -1,14 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  moduleProgressByMode,
-  type HomeStatusMode
-} from '../../../mocks/dashboard';
+import { ModuleIcon } from '../../../components/ModuleIcon';
+import { type HomeStatusMode } from '../../../mocks/dashboard';
 import { modules } from '../../../mocks/modules';
 import { theme } from '../../../theme';
 import type { ModuleId } from '../../../types/module';
 
+export type TrackedModuleId = Exclude<ModuleId, 'dashboard'>;
+
 type Props = {
   mode: HomeStatusMode;
+  reviewedModules: Record<TrackedModuleId, boolean>;
+  onToggleReviewed: (id: TrackedModuleId) => void;
   onNavigate: (id: ModuleId) => void;
 };
 
@@ -16,20 +18,38 @@ const RING_SIZE = 74;
 const RING_STROKE = 5;
 const INNER_SIZE = RING_SIZE - RING_STROKE * 2 - 4;
 
+const outageRecommendedOrder: TrackedModuleId[] = [
+  'salud',
+  'reportes',
+  'alimentos',
+  'comunicacion',
+  'seguridad'
+];
+
+const outageStepGuidance: Record<TrackedModuleId, string> = {
+  salud: 'Verifica equipos médicos eléctricos y medicamentos refrigerados.',
+  reportes: 'Levanta tu reporte a CFE usando la hora de inicio del timer.',
+  alimentos: 'Mantén el refrigerador cerrado y clasifica tus perecederos.',
+  comunicacion: 'Avisa tu estado a tus contactos prioritarios.',
+  seguridad: 'Desconecta aparatos sensibles y usa iluminación segura.'
+};
+
 type RingProps = {
   progress: number;
   ringColor: string;
   fillColor: string;
-  icon: string;
-  showAlert: boolean;
+  moduleId: TrackedModuleId;
+  badgeText?: string;
+  badgeColor?: string;
 };
 
 function CircularProgressIcon({
   progress,
   ringColor,
   fillColor,
-  icon,
-  showAlert
+  moduleId,
+  badgeText,
+  badgeColor
 }: RingProps) {
   const clamped = Math.max(0, Math.min(100, progress));
   const rightDeg = clamped <= 50 ? (clamped / 50) * 180 : 180;
@@ -66,78 +86,174 @@ function CircularProgressIcon({
       )}
 
       <View style={[styles.innerCircle, { backgroundColor: fillColor }]}>
-        <Text style={styles.circleIcon}>{icon}</Text>
+        <ModuleIcon moduleId={moduleId} size={26} color={theme.colors.navy} />
       </View>
 
-      {showAlert && (
-        <View style={styles.alertBadge}>
-          <Text style={styles.alertBadgeText}>!</Text>
+      {badgeText && (
+        <View
+          style={[
+            styles.cornerBadge,
+            { backgroundColor: badgeColor ?? theme.colors.priorityHigh }
+          ]}
+        >
+          <Text style={styles.cornerBadgeText}>{badgeText}</Text>
         </View>
       )}
     </View>
   );
 }
 
-export function ModuleRingsSection({ mode, onNavigate }: Props) {
-  const progressMap = moduleProgressByMode[mode];
+export function ModuleRingsSection({
+  mode,
+  reviewedModules,
+  onToggleReviewed,
+  onNavigate
+}: Props) {
+  const isOutage = mode === 'apagon';
+
+  const orderedModules = isOutage
+    ? outageRecommendedOrder
+        .map(id => modules.find(m => m.id === id))
+        .filter((m): m is (typeof modules)[number] => Boolean(m))
+    : modules;
+
+  const totalCount = outageRecommendedOrder.length;
+  const completedCount = outageRecommendedOrder.filter(id => reviewedModules[id]).length;
+  const overallPercent = Math.round((completedCount / totalCount) * 100);
+  const nextPendingId = outageRecommendedOrder.find(id => !reviewedModules[id]);
+  const nextPendingModule = nextPendingId
+    ? modules.find(m => m.id === nextPendingId)
+    : undefined;
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.eyebrow}>
-          {mode === 'apagon' ? 'PRIORIDADES EN APAGÓN' : 'MÓDULOS DEL HOGAR'}
+          {isOutage ? 'GUÍA DE ACCIÓN EN APAGÓN' : 'MÓDULOS DEL HOGAR'}
         </Text>
-        <Text style={styles.title}>¿Qué necesitas hoy?</Text>
+        <Text style={styles.title}>
+          {isOutage ? 'Orden recomendado de revisión' : '¿Qué necesitas hoy?'}
+        </Text>
         <Text style={styles.subtitle}>
-          {mode === 'apagon'
-            ? 'Los anillos amarillos o rojos indican módulos con acciones pendientes.'
-            : 'El anillo alrededor de cada módulo muestra qué tan configurado está.'}
+          {isOutage
+            ? `Has revisado ${completedCount} de ${totalCount} módulos (${overallPercent}%). Sigue el orden numerado.`
+            : `Avance de preparación: ${completedCount} de ${totalCount} módulos listos.`}
         </Text>
+
+        <View style={styles.progressBarTrack}>
+          <View
+            style={[
+              styles.progressBarFill,
+              {
+                width: `${overallPercent}%`,
+                backgroundColor:
+                  overallPercent === 100
+                    ? theme.colors.priorityLow
+                    : isOutage
+                      ? theme.colors.warning
+                      : theme.colors.lavenderStrong
+              }
+            ]}
+          />
+        </View>
       </View>
 
       <View style={styles.grid}>
-        {modules.map(module => {
+        {orderedModules.map((module, index) => {
           if (module.id === 'dashboard') return null;
-          const info = progressMap[module.id];
-          const isComplete = info.progress >= 100;
-          const ringColor = isComplete
+          const trackedId = module.id as TrackedModuleId;
+          const isDone = reviewedModules[trackedId];
+          const isNext = isOutage && trackedId === nextPendingId;
+          const progress = isDone ? 100 : isNext ? 35 : isOutage ? 15 : 50;
+
+          const ringColor = isDone
             ? theme.colors.priorityLow
-            : info.urgent
+            : isNext
               ? theme.colors.priorityHigh
               : theme.colors.warning;
+
+          const badgeText = isOutage
+            ? isDone
+              ? '✓'
+              : `${index + 1}`
+            : isDone
+              ? '✓'
+              : '!';
+
+          const badgeColor = isDone
+            ? theme.colors.priorityLow
+            : isNext
+              ? theme.colors.priorityHigh
+              : theme.colors.navySelected;
 
           return (
             <Pressable
               key={module.id}
               accessibilityRole="button"
-              accessibilityLabel={`${module.title}, ${info.progress}% completado, ${info.statusLabel}`}
+              accessibilityLabel={`${module.title}, ${isDone ? 'revisado' : 'pendiente'}`}
               onPress={() => onNavigate(module.id)}
               style={({ pressed }) => [styles.moduleTile, pressed && styles.tilePressed]}
             >
               <CircularProgressIcon
-                progress={info.progress}
+                progress={progress}
                 ringColor={ringColor}
                 fillColor={module.tint}
-                icon={module.icon}
-                showAlert={!isComplete && info.urgent}
+                moduleId={trackedId}
+                badgeText={badgeText}
+                badgeColor={badgeColor}
               />
               <Text style={styles.moduleTitle}>{module.title}</Text>
               <Text
                 style={[
                   styles.moduleStatus,
-                  isComplete
+                  isDone
                     ? styles.statusComplete
-                    : info.urgent
+                    : isNext
                       ? styles.statusUrgent
                       : styles.statusPending
                 ]}
               >
-                {info.statusLabel}
+                {isDone ? 'Revisado ✓' : isNext ? 'Siguiente paso' : 'Por revisar'}
               </Text>
             </Pressable>
           );
         })}
       </View>
+
+      {isOutage && nextPendingModule && nextPendingId && (
+        <View style={styles.guideBox}>
+          <Text style={styles.guideEyebrow}>
+            SIGUIENTE PASO RECOMENDADO (#
+            {outageRecommendedOrder.indexOf(nextPendingId) + 1})
+          </Text>
+          <Text style={styles.guideTitle}>{nextPendingModule.title}</Text>
+          <Text style={styles.guideText}>{outageStepGuidance[nextPendingId]}</Text>
+          <View style={styles.guideActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onNavigate(nextPendingId)}
+              style={styles.guidePrimaryBtn}
+            >
+              <Text style={styles.guidePrimaryText}>Abrir {nextPendingModule.title} →</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onToggleReviewed(nextPendingId)}
+              style={styles.guideSecondaryBtn}
+            >
+              <Text style={styles.guideSecondaryText}>Marcar revisado</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {isOutage && !nextPendingModule && (
+        <View style={styles.doneBox}>
+          <Text style={styles.doneText}>
+            ✓ Ya revisaste los 5 módulos clave durante este apagón.
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -171,6 +287,17 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption + 1,
     lineHeight: 18,
     marginTop: theme.spacing.xs
+  },
+  progressBarTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: theme.colors.navyBorder,
+    marginTop: theme.spacing.md,
+    overflow: 'hidden'
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 999
   },
   grid: {
     flexDirection: 'row',
@@ -243,24 +370,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  circleIcon: {
-    fontSize: 24,
-    color: theme.colors.navy
-  },
-  alertBadge: {
+  cornerBadge: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: theme.colors.priorityHigh,
+    top: -2,
+    right: -2,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 5,
+    borderRadius: 11,
     borderWidth: 2,
     borderColor: theme.colors.navy,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  alertBadgeText: {
+  cornerBadgeText: {
     color: theme.colors.surface,
     fontSize: 11,
     fontWeight: '700'
@@ -285,5 +408,75 @@ const styles = StyleSheet.create({
   },
   statusUrgent: {
     color: '#FCA5A5'
+  },
+  guideBox: {
+    marginTop: theme.spacing.lg,
+    backgroundColor: theme.colors.navyCard,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.navyBorder
+  },
+  guideEyebrow: {
+    color: theme.colors.warning,
+    fontSize: theme.typography.caption - 1,
+    fontWeight: '700',
+    letterSpacing: 0.8
+  },
+  guideTitle: {
+    color: theme.colors.surface,
+    fontSize: theme.typography.body + 1,
+    fontWeight: '700',
+    marginTop: theme.spacing.xs
+  },
+  guideText: {
+    color: theme.colors.lavender,
+    fontSize: theme.typography.caption + 1,
+    lineHeight: 19,
+    marginTop: theme.spacing.xs
+  },
+  guideActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md
+  },
+  guidePrimaryBtn: {
+    backgroundColor: theme.colors.warning,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm
+  },
+  guidePrimaryText: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  guideSecondaryBtn: {
+    backgroundColor: theme.colors.navyMuted,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.navyBorder
+  },
+  guideSecondaryText: {
+    color: theme.colors.lavenderStrong,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  doneBox: {
+    marginTop: theme.spacing.lg,
+    backgroundColor: theme.colors.navyCard,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.priorityLow
+  },
+  doneText: {
+    color: '#6EE7B7',
+    fontSize: theme.typography.body - 1,
+    fontWeight: '700',
+    textAlign: 'center'
   }
 });

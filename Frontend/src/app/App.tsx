@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LumiFloatingBubble } from '../components/LumiFloatingBubble';
+import { OutageStatusBanner } from '../components/OutageStatusBanner';
 import { Sidebar } from '../components/Sidebar';
 import { AlimentosScreen } from '../features/alimentos/AlimentosScreen';
 import { ComunicacionScreen } from '../features/comunicacion/ComunicacionScreen';
+import { type TrackedModuleId } from '../features/dashboard/components/ModuleRingsSection';
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
@@ -13,17 +15,34 @@ import type { HomeStatusMode } from '../mocks/dashboard';
 import { theme } from '../theme';
 import type { ModuleId } from '../types/module';
 
+const initialReviewedModules: Record<TrackedModuleId, boolean> = {
+  salud: false,
+  alimentos: false,
+  seguridad: false,
+  comunicacion: false,
+  reportes: false
+};
+
 export default function App() {
   const [screen, setScreen] = useState<ModuleId>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mode, setMode] = useState<HomeStatusMode>('preparacion');
   const [outageStartedAt, setOutageStartedAt] = useState<Date | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [reviewedModules, setReviewedModules] =
+    useState<Record<TrackedModuleId, boolean>>(initialReviewedModules);
 
   const onBack = () => setScreen('dashboard');
   const onNavigate = (next: ModuleId) => {
     setScreen(next);
     setSidebarOpen(false);
+    if (next !== 'dashboard') {
+      setReviewedModules(prev => ({ ...prev, [next]: true }));
+    }
+  };
+
+  const handleToggleReviewed = (id: TrackedModuleId) => {
+    setReviewedModules(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
   const handleToggleMode = () => {
@@ -31,6 +50,7 @@ export default function App() {
       setMode('apagon');
       setOutageStartedAt(new Date());
       setElapsedSeconds(0);
+      setReviewedModules(initialReviewedModules);
     } else {
       setMode('preparacion');
       setOutageStartedAt(null);
@@ -79,6 +99,14 @@ export default function App() {
             <Text style={styles.subtitle}>Preparación ante apagones</Text>
           </View>
         </View>
+        <OutageStatusBanner
+          mode={mode}
+          currentScreen={screen}
+          outageStartedAt={outageStartedAt}
+          elapsedSeconds={elapsedSeconds}
+          onToggleMode={handleToggleMode}
+          onNavigate={onNavigate}
+        />
         <ScrollView key={screen} style={styles.scroll} contentContainerStyle={styles.content}>
           {screen === 'dashboard' && (
             <DashboardScreen
@@ -86,6 +114,8 @@ export default function App() {
               mode={mode}
               outageStartedAt={outageStartedAt}
               elapsedSeconds={elapsedSeconds}
+              reviewedModules={reviewedModules}
+              onToggleReviewed={handleToggleReviewed}
               onToggleMode={handleToggleMode}
             />
           )}
