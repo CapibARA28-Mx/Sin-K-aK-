@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { modules } from '../mocks/modules';
 import { theme } from '../theme';
 import type { ModuleId } from '../types/module';
+import { ModuleIcon } from './ModuleIcon';
 
 type Props = {
   current: ModuleId;
@@ -11,7 +12,10 @@ type Props = {
 
 export function Sidebar({ current, onClose, onNavigate }: Props) {
   const { width } = useWindowDimensions();
-  const entries = [{ id: 'dashboard' as const, title: 'Inicio', icon: '⌂' }, ...modules];
+  const entries: Array<{ id: ModuleId; title: string }> = [
+    { id: 'dashboard', title: 'Inicio' },
+    ...modules.map(m => ({ id: m.id, title: m.title }))
+  ];
 
   return <View style={styles.overlay}>
     <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar menú" />
@@ -22,16 +26,25 @@ export function Sidebar({ current, onClose, onNavigate }: Props) {
       </View>
       <Text style={styles.label}>MÓDULOS</Text>
       <ScrollView>
-        {entries.map(entry => <Pressable
-          key={entry.id}
-          onPress={() => onNavigate(entry.id)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: current === entry.id }}
-          style={[styles.item, current === entry.id && styles.selected]}
-        >
-          <Text style={styles.icon}>{entry.icon}</Text>
-          <Text style={[styles.itemText, current === entry.id && styles.selectedText]}>{entry.title}</Text>
-        </Pressable>)}
+        {entries.map(entry => {
+          const isSelected = current === entry.id;
+          return <Pressable
+            key={entry.id}
+            onPress={() => onNavigate(entry.id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            style={[styles.item, isSelected && styles.selected]}
+          >
+            <View style={styles.icon}>
+              <ModuleIcon
+                moduleId={entry.id}
+                size={20}
+                color={isSelected ? theme.colors.surface : theme.colors.lavenderStrong}
+              />
+            </View>
+            <Text style={[styles.itemText, isSelected && styles.selectedText]}>{entry.title}</Text>
+          </Pressable>;
+        })}
       </ScrollView>
       <Text style={styles.footer}>Sin K'ak' · Android</Text>
     </View>
@@ -50,7 +63,7 @@ const styles = StyleSheet.create({
   label: { color: theme.colors.textMuted, fontSize: theme.typography.caption, fontWeight: '700', letterSpacing: 1, marginHorizontal: theme.spacing.sm, marginBottom: theme.spacing.sm },
   item: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.sm, marginBottom: theme.spacing.xs },
   selected: { backgroundColor: theme.colors.navySelected },
-  icon: { color: theme.colors.lavenderStrong, fontSize: 19, width: 32 },
+  icon: { width: 32, alignItems: 'center', justifyContent: 'center' },
   itemText: { color: theme.colors.lavenderStrong, fontSize: theme.typography.body },
   selectedText: { color: theme.colors.surface, fontWeight: '700' },
   footer: { color: theme.colors.textMuted, fontSize: theme.typography.caption, paddingTop: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.navyMuted }
