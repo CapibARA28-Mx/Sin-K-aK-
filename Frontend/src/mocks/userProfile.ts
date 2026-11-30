@@ -7,12 +7,12 @@ export type UserProfile = {
   perfilConfigurado: boolean;
 };
 
-// Perfil base temporal mientras se conecta el módulo de Perfil y la base de datos.
+// Perfil inicial vacío hasta que el usuario configure su perfil o se conecte la base de datos.
 export const defaultUserProfile: UserProfile = {
-  titular: 'Perfil familiar del hogar',
-  numeroServicio: '123456789012',
-  direccionCompleta: 'Calle Reforma #120, entre Juárez e Hidalgo, Col. Centro, C.P. 97000',
-  referenciaVisual: 'Casa fachada blanca con portón gris',
-  telefonoContacto: '999 000 0000',
+  titular: '',
+  numeroServicio: '',
+  direccionCompleta: '',
+  referenciaVisual: '',
+  telefonoContacto: '',
   perfilConfigurado: false
 };
