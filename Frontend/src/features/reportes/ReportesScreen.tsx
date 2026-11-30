@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../components/ActionButton';
-import { ModuleHero } from '../../components/ModuleHero';
 import {
   createInitialReportForm,
   type OutageReportForm
@@ -23,12 +22,6 @@ type Props = {
   outageStartedAt?: Date | null;
   elapsedSeconds?: number;
 };
-
-const moduleSteps = [
-  'Registra ubicación, hora y falla',
-  'Genera tu resumen estructurado',
-  'Reporta en canales oficiales de CFE'
-];
 
 export function ReportesScreen({
   onBack,
@@ -68,17 +61,13 @@ export function ReportesScreen({
         <Text style={styles.backText}>← Volver al inicio</Text>
       </Pressable>
 
-      <ModuleHero
-        eyebrow="Reporte de falla"
-        title="Reportes a CFE"
-        description="Reúne los datos clave del apagón y genera un resumen claro para reportarlo por los canales oficiales de CFE."
-        actionLabel={activeTab === 'formulario' ? 'Ver resumen →' : 'Editar datos →'}
-        onActionPress={() =>
-          setActiveTab(prev => (prev === 'formulario' ? 'resumen' : 'formulario'))
-        }
-        highlightsTitle="En este módulo"
-        highlights={moduleSteps}
-      />
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>REPORTE DE FALLA</Text>
+        <Text style={styles.title}>Reportes a CFE</Text>
+        <Text style={styles.description}>
+          Registra los datos del apagón y genera un resumen listo para los canales oficiales de CFE.
+        </Text>
+      </View>
 
       {outageStartedAt && (
         <View style={styles.timerSyncCard}>
@@ -142,12 +131,33 @@ const styles = StyleSheet.create({
   backButton: {
     alignSelf: 'flex-start',
     paddingVertical: theme.spacing.xs,
-    marginBottom: theme.spacing.md
+    marginBottom: theme.spacing.sm
   },
   backText: {
     color: theme.colors.accentGreen,
     fontSize: theme.typography.body,
     fontWeight: '700'
+  },
+  header: {
+    marginBottom: theme.spacing.lg
+  },
+  eyebrow: {
+    color: theme.colors.navySelected,
+    fontSize: theme.typography.caption,
+    fontWeight: '700',
+    letterSpacing: 1
+  },
+  title: {
+    color: theme.colors.text,
+    fontSize: theme.typography.title,
+    fontWeight: '700',
+    marginTop: theme.spacing.xs
+  },
+  description: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.body,
+    lineHeight: 21,
+    marginTop: theme.spacing.xs
   },
   timerSyncCard: {
     backgroundColor: theme.colors.food,

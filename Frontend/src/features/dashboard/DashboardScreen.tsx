@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ModuleHero } from '../../components/ModuleHero';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
   dashboardQuickActions,
@@ -31,21 +30,17 @@ export function DashboardScreen({
 
   return (
     <View>
+      <View style={styles.intro}>
+        <Text style={styles.eyebrow}>{statusConfig.eyebrow}</Text>
+        <Text style={styles.title}>{statusConfig.title}</Text>
+        <Text style={styles.description}>{statusConfig.description}</Text>
+      </View>
+
       <StatusHeader
         config={statusConfig}
         onToggleMode={onToggleMode}
         outageStartedAt={outageStartedAt}
         elapsedSeconds={elapsedSeconds}
-      />
-
-      <ModuleHero
-        eyebrow={statusConfig.eyebrow}
-        title={statusConfig.title}
-        description={statusConfig.description}
-        actionLabel={statusConfig.actionLabel}
-        onActionPress={() => onNavigate(statusConfig.actionTarget)}
-        highlightsTitle={statusConfig.highlightsTitle}
-        highlights={statusConfig.highlights}
       />
 
       <ModuleRingsSection mode={mode} onNavigate={onNavigate} />
@@ -73,6 +68,27 @@ export function DashboardScreen({
 }
 
 const styles = StyleSheet.create({
+  intro: {
+    marginBottom: theme.spacing.md
+  },
+  eyebrow: {
+    color: theme.colors.navySelected,
+    fontSize: theme.typography.caption,
+    fontWeight: '700',
+    letterSpacing: 1
+  },
+  title: {
+    color: theme.colors.text,
+    fontSize: theme.typography.title,
+    fontWeight: '700',
+    marginTop: theme.spacing.xs
+  },
+  description: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.body,
+    lineHeight: 21,
+    marginTop: theme.spacing.xs
+  },
   section: {
     color: theme.colors.text,
     fontSize: theme.typography.section,
