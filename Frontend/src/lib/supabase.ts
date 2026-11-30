@@ -83,3 +83,27 @@ export async function uploadImageToBucket(
 
   return data.publicUrl;
 }
+
+export function extractFoodBucketPath(imageUrl?: string): string | null {
+  if (!imageUrl) return null;
+  const marker = `/storage/v1/object/public/${FOOD_IMAGES_BUCKET}/`;
+  const index = imageUrl.indexOf(marker);
+  if (index === -1) return null;
+  const rawPath = imageUrl.slice(index + marker.length).split('?')[0];
+  return rawPath ? decodeURIComponent(rawPath) : null;
+}
+
+export async function deleteImageFromBucket(imageUrl?: string): Promise<boolean> {
+  if (!supabase || !imageUrl) return false;
+  const storagePath = extractFoodBucketPath(imageUrl);
+  if (!storagePath) return false;
+
+  try {
+    const { error } = await supabase.storage
+      .from(FOOD_IMAGES_BUCKET)
+      .remove([storagePath]);
+    return !error;
+  } catch {
+    return false;
+  }
+}

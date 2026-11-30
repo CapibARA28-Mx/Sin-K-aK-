@@ -1,9 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  deleteImageFromBucket,
+  extractFoodBucketPath,
+  isSupabaseConfigured,
+  supabase
+} from '../lib/supabase';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
-import type { FoodCatalogItem } from '../mocks/foodCatalog';
+import {
+  calculateShelfLifeStats,
+  getCurrentDaysInStorage,
+  type FoodCatalogItem
+} from '../mocks/foodCatalog';
 import type { OutageReportForm } from '../mocks/reportes';
 import type { TrackedModuleId } from '../features/dashboard/components/ModuleRingsSection';
+
+export const EXPIRED_IMAGE_CLEANUP_DAYS = 7;
 
 const DEVICE_ID_KEY = '@sinkak/device-id/v1';
 const PROFILE_ID_KEY = '@sinkak/supabase-profile-id/v1';
@@ -232,4 +243,29 @@ export async function syncCfeReportToSupabase(
   } catch {
     // Mantiene persistencia local offline sin interrumpir al usuario.
   }
+}
+
+export async function cleanupLongExpiredFoodImages(
+  items: HouseholdFoodItem[]
+): Promise<{ cleanedIds: string[] }> {
+  if (!isSupabaseConfigured || !supabase || items.length === 0) {
+    return { cleanedIds: [] };
+  }
+
+  const cleanedIds: string[] = [];
+
+  for (const item of items) {
+    if (!extractFoodBucketPath(item.imageUrl)) continue;
+    const currentDays = getCurrentDaysInStorage(item.daysInStorage, item.recordedAt);
+    const stats = calculateShelfLifeStats(item.shelfLifeDays, currentDays);
+
+    if (stats.remainingDays <= -EXPIRED_IMAGE_CLEANUP_DAYS) {
+      const deleted = await deleteImageFromBucket(item.imageUrl);
+      if (deleted) {
+        cleanedIds.push(item.id);
+      }
+    }
+  }
+
+  return { cleanedIds };
 }
