@@ -16,6 +16,12 @@ export type DashboardStatusConfig = {
   highlights: string[];
 };
 
+export type ModuleRingStatus = {
+  progress: number;
+  statusLabel: string;
+  urgent: boolean;
+};
+
 export type QuickActionItem = {
   id: string;
   title: string;
@@ -46,19 +52,39 @@ export const dashboardStatusMap: Record<HomeStatusMode, DashboardStatusConfig> =
   apagon: {
     badgeLabel: 'Apagón en curso',
     badgeTone: 'high',
-    toggleLabel: 'Volver a preparación',
+    toggleLabel: 'Finalizar modo apagón',
     eyebrow: 'RESPUESTA INMEDIATA',
     title: 'Mantén la calma, actúa paso a paso',
     description:
-      'Prioriza registrar la hora de inicio del apagón, mantener el refrigerador cerrado y preparar tu reporte a CFE.',
+      'El cronómetro está registrando el tiempo sin red para que puedas usarlo directo en tu reporte a CFE.',
     actionLabel: 'Preparar reporte CFE →',
     actionTarget: 'reportes',
     highlightsTitle: 'Acciones inmediatas',
     highlights: [
-      'Anota la hora exacta en que se fue la luz',
       'Evita abrir refrigerador y congelador',
+      'Usa el tiempo del cronómetro en Reportes CFE',
       'Comunica tu estado a contactos prioritarios'
     ]
+  }
+};
+
+export const moduleProgressByMode: Record<
+  HomeStatusMode,
+  Record<Exclude<ModuleId, 'dashboard'>, ModuleRingStatus>
+> = {
+  preparacion: {
+    salud: { progress: 60, statusLabel: 'Por configurar', urgent: false },
+    alimentos: { progress: 75, statusLabel: 'Revisar guía', urgent: false },
+    seguridad: { progress: 100, statusLabel: 'Listo ✓', urgent: false },
+    comunicacion: { progress: 40, statusLabel: 'Faltan datos', urgent: true },
+    reportes: { progress: 100, statusLabel: 'Listo ✓', urgent: false }
+  },
+  apagon: {
+    salud: { progress: 60, statusLabel: 'Verificar', urgent: false },
+    alimentos: { progress: 35, statusLabel: 'Pendiente', urgent: true },
+    seguridad: { progress: 90, statusLabel: 'Activo', urgent: false },
+    comunicacion: { progress: 50, statusLabel: 'Avisar hogar', urgent: true },
+    reportes: { progress: 25, statusLabel: 'Reportar CFE', urgent: true }
   }
 };
 

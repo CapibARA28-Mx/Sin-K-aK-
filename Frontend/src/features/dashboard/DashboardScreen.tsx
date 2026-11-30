@@ -1,6 +1,4 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ModuleCard } from '../../components/ModuleCard';
 import { ModuleHero } from '../../components/ModuleHero';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
@@ -8,23 +6,37 @@ import {
   dashboardStatusMap,
   type HomeStatusMode
 } from '../../mocks/dashboard';
-import { modules } from '../../mocks/modules';
 import { theme } from '../../theme';
 import type { ModuleId } from '../../types/module';
 import { AssistantCard } from './components/AssistantCard';
+import { ModuleRingsSection } from './components/ModuleRingsSection';
 import { StatusHeader } from './components/StatusHeader';
 
-export function DashboardScreen({ onNavigate }: { onNavigate: (id: ModuleId) => void }) {
-  const [mode, setMode] = useState<HomeStatusMode>('preparacion');
-  const statusConfig = dashboardStatusMap[mode];
+type Props = {
+  onNavigate: (id: ModuleId) => void;
+  mode: HomeStatusMode;
+  outageStartedAt: Date | null;
+  elapsedSeconds: number;
+  onToggleMode: () => void;
+};
 
-  const handleToggleMode = () => {
-    setMode(prev => (prev === 'preparacion' ? 'apagon' : 'preparacion'));
-  };
+export function DashboardScreen({
+  onNavigate,
+  mode,
+  outageStartedAt,
+  elapsedSeconds,
+  onToggleMode
+}: Props) {
+  const statusConfig = dashboardStatusMap[mode];
 
   return (
     <View>
-      <StatusHeader config={statusConfig} onToggleMode={handleToggleMode} />
+      <StatusHeader
+        config={statusConfig}
+        onToggleMode={onToggleMode}
+        outageStartedAt={outageStartedAt}
+        elapsedSeconds={elapsedSeconds}
+      />
 
       <ModuleHero
         eyebrow={statusConfig.eyebrow}
@@ -35,6 +47,8 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: ModuleId) => 
         highlightsTitle={statusConfig.highlightsTitle}
         highlights={statusConfig.highlights}
       />
+
+      <ModuleRingsSection mode={mode} onNavigate={onNavigate} />
 
       <Text style={styles.section}>Accesos rápidos</Text>
       <View style={styles.quickList}>
@@ -52,11 +66,6 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: ModuleId) => 
           </Pressable>
         ))}
       </View>
-
-      <Text style={styles.section}>¿Qué necesitas hoy?</Text>
-      {modules.map(module => (
-        <ModuleCard key={module.id} module={module} onPress={() => onNavigate(module.id)} />
-      ))}
 
       <AssistantCard onNavigate={onNavigate} />
     </View>
