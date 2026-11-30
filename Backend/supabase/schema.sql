@@ -23,6 +23,7 @@ $$;
 -- ----------------------------------------------------------------------------
 create table if not exists public.home_profiles (
   id uuid primary key default gen_random_uuid(),
+  device_id text unique,
   user_id uuid references auth.users(id) on delete cascade,
   titular text not null default '',
   numero_servicio_rpu text not null default '',
@@ -258,6 +259,43 @@ create policy "Lectura pública de food_catalog"
   on public.food_catalog for select
   using (true);
 
--- Nota: cuando definan si usarán login (Supabase Auth) o perfiles sin login
--- en la etapa de pruebas, ajustaremos las políticas de las tablas privadas
--- con auth.uid() = user_id para aislar los datos de cada hogar.
+-- Políticas sin Auth (etapa actual sin login, acceso controlado por device_id)
+drop policy if exists "Acceso sin auth home_profiles" on public.home_profiles;
+create policy "Acceso sin auth home_profiles"
+  on public.home_profiles for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth outage_sessions" on public.outage_sessions;
+create policy "Acceso sin auth outage_sessions"
+  on public.outage_sessions for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth outage_module_checks" on public.outage_module_checks;
+create policy "Acceso sin auth outage_module_checks"
+  on public.outage_module_checks for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth household_foods" on public.household_foods;
+create policy "Acceso sin auth household_foods"
+  on public.household_foods for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth cfe_reports" on public.cfe_reports;
+create policy "Acceso sin auth cfe_reports"
+  on public.cfe_reports for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth health_profiles" on public.health_profiles;
+create policy "Acceso sin auth health_profiles"
+  on public.health_profiles for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth priority_contacts" on public.priority_contacts;
+create policy "Acceso sin auth priority_contacts"
+  on public.priority_contacts for all
+  using (true) with check (true);
+
+drop policy if exists "Acceso sin auth safety_items" on public.safety_items;
+create policy "Acceso sin auth safety_items"
+  on public.safety_items for all
+  using (true) with check (true);
