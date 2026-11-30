@@ -5,7 +5,6 @@ import {
 } from '../../mocks/dashboard';
 import { theme } from '../../theme';
 import type { ModuleId } from '../../types/module';
-import { AssistantCard } from './components/AssistantCard';
 import {
   ModuleRingsSection,
   type TrackedModuleId
@@ -54,8 +53,6 @@ export function DashboardScreen({
         onToggleReviewed={onToggleReviewed}
         onNavigate={onNavigate}
       />
-
-      <AssistantCard onNavigate={onNavigate} />
     </View>
   );
 }
