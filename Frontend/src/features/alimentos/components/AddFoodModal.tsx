@@ -14,7 +14,11 @@ import {
   View
 } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
-import { isSupabaseConfigured, uploadImageToBucket } from '../../../lib/supabase';
+import {
+  buildOrderedFoodImagePath,
+  isSupabaseConfigured,
+  uploadImageToBucket
+} from '../../../lib/supabase';
 import {
   foodPriorityMeta,
   type FoodPriority,
@@ -217,13 +221,14 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
       if (isSupabaseConfigured) {
         setUploadingImage(true);
         try {
-          const ext = localImageUri.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-          const uploadedUrl = await uploadImageToBucket(
-            localImageUri,
-            `foods/${itemId}.${ext}`
-          );
+          const orderedPath = buildOrderedFoodImagePath(storage, trimmed, itemId);
+          const uploadedUrl = await uploadImageToBucket(localImageUri, orderedPath);
           finalImageUrl = uploadedUrl ?? localImageUri;
         } catch {
+          Alert.alert(
+            'Imagen guardada solo en este teléfono',
+            'No se pudo subir la imagen a la nube ahora; se guardó localmente.'
+          );
           finalImageUrl = localImageUri;
         } finally {
           setUploadingImage(false);
