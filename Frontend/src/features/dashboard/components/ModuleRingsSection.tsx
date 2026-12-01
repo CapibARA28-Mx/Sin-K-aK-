@@ -1,17 +1,19 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ModuleIcon } from '../../../components/ModuleIcon';
 import { type HomeStatusMode } from '../../../mocks/dashboard';
 import { modules } from '../../../mocks/modules';
+import { getMissingProfileFields, type UserProfile } from '../../../mocks/userProfile';
 import { theme } from '../../../theme';
 import type { ModuleId } from '../../../types/module';
 
-export type TrackedModuleId = Exclude<ModuleId, 'dashboard' | 'asistente'>;
+export type TrackedModuleId = Exclude<ModuleId, 'dashboard' | 'asistente' | 'cuenta'>;
 
 type Props = {
   mode: HomeStatusMode;
   reviewedModules: Record<TrackedModuleId, boolean>;
   onToggleReviewed: (id: TrackedModuleId) => void;
   onNavigate: (id: ModuleId) => void;
+  userProfile?: UserProfile;
 };
 
 const RING_SIZE = 74;
@@ -38,7 +40,8 @@ type RingProps = {
   progress: number;
   ringColor: string;
   fillColor: string;
-  moduleId: TrackedModuleId;
+  moduleId: ModuleId;
+  avatarUrl?: string;
   badgeText?: string;
   badgeColor?: string;
 };
@@ -48,6 +51,7 @@ function CircularProgressIcon({
   ringColor,
   fillColor,
   moduleId,
+  avatarUrl,
   badgeText,
   badgeColor
 }: RingProps) {
@@ -86,7 +90,11 @@ function CircularProgressIcon({
       )}
 
       <View style={[styles.innerCircle, { backgroundColor: fillColor }]}>
-        <ModuleIcon moduleId={moduleId} size={26} color={theme.colors.navy} />
+        {avatarUrl ? (
+          <Image source={{ uri: avatarUrl }} style={styles.avatarInsideCircle} />
+        ) : (
+          <ModuleIcon moduleId={moduleId} size={26} color={theme.colors.navy} />
+        )}
       </View>
 
       {badgeText && (
@@ -107,9 +115,14 @@ export function ModuleRingsSection({
   mode,
   reviewedModules,
   onToggleReviewed,
-  onNavigate
+  onNavigate,
+  userProfile
 }: Props) {
   const isOutage = mode === 'apagon';
+  const missingProfileFields = userProfile ? getMissingProfileFields(userProfile) : [];
+  const profileCompletedFields = 3 - missingProfileFields.length;
+  const profileProgress = Math.round((profileCompletedFields / 3) * 100);
+  const profileComplete = missingProfileFields.length === 0;
 
   const orderedModules = isOutage
     ? outageRecommendedOrder
@@ -218,6 +231,34 @@ export function ModuleRingsSection({
             </Pressable>
           );
         })}
+
+        {userProfile && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Mi cuenta, ${profileProgress}% completado`}
+            onPress={() => onNavigate('cuenta')}
+            style={({ pressed }) => [styles.moduleTile, pressed && styles.tilePressed]}
+          >
+            <CircularProgressIcon
+              progress={profileComplete ? 100 : Math.max(15, profileProgress)}
+              ringColor={profileComplete ? theme.colors.priorityLow : theme.colors.warning}
+              fillColor={theme.colors.lavender}
+              moduleId="cuenta"
+              avatarUrl={userProfile.avatarUrl}
+              badgeText={profileComplete ? '✓' : '!'}
+              badgeColor={profileComplete ? theme.colors.priorityLow : theme.colors.navySelected}
+            />
+            <Text style={styles.moduleTitle}>Mi cuenta</Text>
+            <Text
+              style={[
+                styles.moduleStatus,
+                profileComplete ? styles.statusComplete : styles.statusPending
+              ]}
+            >
+              {profileComplete ? 'Listo ✓' : 'Incompleto'}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {isOutage && nextPendingModule && nextPendingId && (
@@ -368,7 +409,13 @@ const styles = StyleSheet.create({
     height: INNER_SIZE,
     borderRadius: INNER_SIZE / 2,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    overflow: 'hidden'
+  },
+  avatarInsideCircle: {
+    width: INNER_SIZE,
+    height: INNER_SIZE,
+    borderRadius: INNER_SIZE / 2
   },
   cornerBadge: {
     position: 'absolute',

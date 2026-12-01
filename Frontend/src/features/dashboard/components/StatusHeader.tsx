@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBadge } from '../../../components/StatusBadge';
 import type { DashboardStatusConfig } from '../../../mocks/dashboard';
+import { getMissingProfileFields, type UserProfile } from '../../../mocks/userProfile';
 import { theme } from '../../../theme';
 import { formatOutageClock, formatTimeHHMM } from '../../../utils/outageTimer';
 
@@ -9,15 +10,21 @@ type Props = {
   onToggleMode: () => void;
   outageStartedAt?: Date | null;
   elapsedSeconds?: number;
+  userProfile?: UserProfile;
+  onOpenAccount?: () => void;
 };
 
 export function StatusHeader({
   config,
   onToggleMode,
   outageStartedAt = null,
-  elapsedSeconds = 0
+  elapsedSeconds = 0,
+  userProfile,
+  onOpenAccount
 }: Props) {
   const isOutageActive = outageStartedAt !== null;
+  const missingFields = userProfile ? getMissingProfileFields(userProfile) : [];
+  const profileIncomplete = missingFields.length > 0;
 
   return (
     <View style={styles.card}>
@@ -26,15 +33,34 @@ export function StatusHeader({
           <Text style={styles.caption}>ESTADO ACTUAL</Text>
           <StatusBadge label={config.badgeLabel} tone={config.badgeTone} showDot />
         </View>
-        <View style={styles.profileBlock}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>⌂</Text>
-          </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir perfil del hogar"
+          onPress={onOpenAccount}
+          disabled={!onOpenAccount}
+          style={styles.profileBlock}
+        >
+          {userProfile?.avatarUrl ? (
+            <Image source={{ uri: userProfile.avatarUrl }} style={styles.avatarImage} />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>⌂</Text>
+            </View>
+          )}
           <View>
-            <Text style={styles.profileTitle}>Mi hogar</Text>
-            <Text style={styles.profileSubtitle}>Perfil familiar</Text>
+            <Text style={styles.profileTitle} numberOfLines={1}>
+              {userProfile?.titular.trim() || 'Mi hogar'}
+            </Text>
+            <Text
+              style={[
+                styles.profileSubtitle,
+                profileIncomplete && styles.profileIncompleteText
+              ]}
+            >
+              {profileIncomplete ? 'Perfil incompleto' : 'Perfil familiar'}
+            </Text>
           </View>
-        </View>
+        </Pressable>
       </View>
 
       {isOutageActive && (
@@ -105,6 +131,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
+  avatarImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 18
+  },
   avatarText: {
     color: theme.colors.navySelected,
     fontSize: 18,
@@ -113,11 +144,16 @@ const styles = StyleSheet.create({
   profileTitle: {
     color: theme.colors.text,
     fontSize: theme.typography.body,
-    fontWeight: '700'
+    fontWeight: '700',
+    maxWidth: 130
   },
   profileSubtitle: {
     color: theme.colors.textMuted,
     fontSize: theme.typography.caption
+  },
+  profileIncompleteText: {
+    color: theme.colors.priorityMedium,
+    fontWeight: '700'
   },
   timerBox: {
     marginTop: theme.spacing.md,

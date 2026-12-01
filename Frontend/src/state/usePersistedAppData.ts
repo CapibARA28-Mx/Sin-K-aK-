@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  syncCfeReportToSupabase,
+  syncHouseholdFoodsToSupabase,
+  syncOutageStateToSupabase
+} from '../services/supabaseSync';
 import { initialAppData, parseStoredAppData, type AppData } from './appData';
 
 const storageKey = (userId: string) => `@sinkak/app-data/v2/${userId}`;
