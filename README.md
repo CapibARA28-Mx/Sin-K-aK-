@@ -4,11 +4,11 @@ Aplicación Android de orientación durante apagones eléctricos.
 
 ## Etapas
 
-1. Frontend Android: módulos, navegación y guardado local de datos. **Etapa actual.**
-2. Backend y base de datos compartida.
+1. Frontend Android: módulos, navegación y guardado local de datos.
+2. Cuentas con Supabase Auth y sincronización de Salud, Seguridad y Comunicación. **Etapa actual.**
 3. IA predictiva y asistente con un modelo de IA.
 
-`Frontend/` contiene la aplicación móvil. `Backend/` está reservado para un servidor propio en una etapa posterior. El asistente Lumi actual ofrece respuestas basadas en guías escritas en la app; todavía no usa un modelo de IA.
+`Frontend/` contiene la aplicación móvil y se comunica con Supabase para las cuentas y los tres módulos sincronizados. `Backend/` contiene el esquema SQL y una API Python inicial para futuras funciones. El asistente Lumi actual ofrece respuestas basadas en guías escritas en la app; todavía no usa un modelo de IA.
 
 ## Ejecutar el frontend
 
@@ -22,6 +22,8 @@ npm run start
 
 Escanea el código QR con Expo Go en Android. Dentro de `Frontend/`, ejecuta `npm run typecheck` para comprobar los tipos y `npm test` para revisar cálculos de alimentos y formatos de teléfono.
 
+Antes de probar la sincronización, crea `Frontend/.env` siguiendo `Frontend/.env.example` y aplica `Backend/schema/002_secure_existing.sql` en el proyecto Supabase existente. Inicia sesión con una cuenta de Supabase Auth. Si ya había datos de estos módulos en el teléfono, usa la opción de importación que aparece después de iniciar sesión.
+
 El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `Diseño.fig`.
 
 ## Módulos disponibles
@@ -34,8 +36,10 @@ El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la v
 - **Reportes:** borrador y resumen para comunicar una falla a CFE; permite copiar datos y abrir canales externos, pero no envía reportes automáticamente.
 - **Lumi:** acceso a orientación breve basada en respuestas predefinidas dentro de la app.
 
-## Datos guardados en el teléfono
+## Datos y sincronización
 
-Se conservan entre reinicios los contactos prioritarios, las fichas de Salud, el plan de Seguridad, el estado y la hora del apagón, el inventario de Alimentos, el avance del dashboard y el borrador de Reportes. Las fichas de Salud usan el almacenamiento seguro del dispositivo; los demás datos anteriores se guardan en el almacenamiento local de la app. No se sincronizan con otros teléfonos.
+Los contactos prioritarios, las fichas de Salud, el plan de Seguridad, el borrador de mensaje y el punto de encuentro se guardan por cuenta en Supabase. Hay una copia local por cuenta para consultarlos sin conexión mientras la sesión esté disponible; los cambios pendientes se reintentan al recuperar internet. Las fichas de Salud locales usan el almacenamiento seguro del dispositivo. La importación de datos anteriores requiere confirmación y no elimina la copia original.
 
-El borrador de mensaje y el punto de encuentro de Comunicación, así como la conversación de Lumi, permanecen solo durante la sesión. Las llamadas y los mensajes se abren en las aplicaciones del teléfono y requieren que la persona confirme el envío.
+El estado y la hora del apagón, el inventario de Alimentos, el avance del dashboard y el borrador de Reportes permanecen locales y separados por cuenta. La conversación de Lumi permanece solo durante la sesión.
+
+Las llamadas y los mensajes se abren en las aplicaciones del teléfono y requieren que la persona confirme el envío.
