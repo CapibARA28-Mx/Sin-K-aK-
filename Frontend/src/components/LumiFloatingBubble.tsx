@@ -198,7 +198,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.navyMuted,
     borderTopLeftRadius: theme.radius.lg,
     borderTopRightRadius: theme.radius.lg,
-    maxHeight: '86%',
     borderTopWidth: 1,
     borderColor: theme.colors.navyBorder,
     padding: theme.spacing.md,

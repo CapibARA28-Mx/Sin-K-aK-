@@ -54,7 +54,7 @@ export function LumiChatView({
   inModal = false
 }: Props) {
   const [draft, setDraft] = useState('');
-  const [inputFocused, setInputFocused] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState('');
   const [thinkingDots, setThinkingDots] = useState(1);
@@ -63,12 +63,14 @@ export function LumiChatView({
 
   const busyRef = useRef(false);
   const historyRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { height } = useWindowDimensions();
 
   // Oculta las preguntas frecuentes automáticamente cuando el usuario cierra el teclado en Android/iOS.
   useEffect(() => {
     const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      setInputFocused(false);
+      setSuggestionsOpen(false);
+      inputRef.current?.blur();
     });
     return () => hideSub.remove();
   }, []);
@@ -105,9 +107,9 @@ export function LumiChatView({
       : 0;
   const resetClockLabel = formatResetClock(resetRemainingSeconds);
 
-  // Preguntas frecuentes visibles solo mientras el campo está activo (con teclado abierto).
+  // Preguntas frecuentes visibles cuando el usuario toca o escribe en el campo del chat.
   const normalizedDraft = draft.trim().toLowerCase();
-  const showSuggestions = inputFocused && !busy;
+  const showSuggestions = suggestionsOpen && !busy;
   const filteredGuides = normalizedDraft
     ? guides.filter(
         g =>
@@ -137,7 +139,7 @@ export function LumiChatView({
 
     const guide = findGuide(text);
     setDraft('');
-    setInputFocused(false);
+    setSuggestionsOpen(false);
     Keyboard.dismiss();
 
     try {
@@ -195,10 +197,8 @@ export function LumiChatView({
   }
 
   const historyHeight = inModal
-    ? showSuggestions
-      ? Math.max(140, Math.min(220, height * 0.24))
-      : Math.max(220, Math.min(360, height * 0.42))
-    : Math.max(260, Math.min(400, height * 0.44));
+    ? Math.max(250, Math.min(420, height * 0.46))
+    : Math.max(280, Math.min(420, height * 0.45));
 
   const canSend = Boolean(draft.trim()) && !busy && !isRateLimited;
 
@@ -320,7 +320,9 @@ export function LumiChatView({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Ocultar preguntas frecuentes"
-              onPress={() => setInputFocused(false)}
+              onPress={() => {
+                setSuggestionsOpen(false);
+              }}
               style={styles.hideSuggestionsBtn}
             >
               <Text style={styles.hideSuggestionsText}>Ocultar</Text>
@@ -356,11 +358,16 @@ export function LumiChatView({
 
         <View style={styles.composerRow}>
           <TextInput
+            ref={inputRef}
             accessibilityLabel="Escribe tu pregunta a Lumi"
             value={draft}
-            onChangeText={setDraft}
-            onFocus={() => setInputFocused(true)}
-            onBlur={() => setInputFocused(false)}
+            onChangeText={value => {
+              setDraft(value);
+              if (!suggestionsOpen) setSuggestionsOpen(true);
+            }}
+            onFocus={() => setSuggestionsOpen(true)}
+            onPressIn={() => setSuggestionsOpen(true)}
+            onBlur={() => setSuggestionsOpen(false)}
             onSubmitEditing={() => {
               if (canSend) void ask(draft);
             }}
