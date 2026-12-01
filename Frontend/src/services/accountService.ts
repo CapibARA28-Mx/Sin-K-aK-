@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   deleteImageFromBucket,
+  extractFoodBucketPath,
   isSupabaseConfigured,
   supabase,
   uploadImageToBucket
@@ -140,16 +141,22 @@ export async function uploadProfileAvatar(
   localUri: string,
   previousAvatarUrl?: string
 ): Promise<string> {
-  const profileId = (await ensureSupabaseHomeProfile()) ?? `local-${Date.now()}`;
-  const path = `avatars/${profileId}-${Date.now()}.png`;
-  const publicUrl = await uploadImageToBucket(localUri, path);
+  // Ruta fija: <userId>/avatars/profile.png (upsert: true sobrescribe siempre el mismo archivo).
+  const fixedPath = 'avatars/profile.png';
+  const publicUrl = await uploadImageToBucket(localUri, fixedPath);
   if (!publicUrl) {
     throw new Error('No se recibió URL pública del avatar.');
   }
-  if (previousAvatarUrl) {
+
+  // Si existía un avatar anterior con otro nombre distinto a avatars/profile.png, lo limpiamos.
+  const prevPath = extractFoodBucketPath(previousAvatarUrl);
+  const nextPath = extractFoodBucketPath(publicUrl);
+  if (prevPath && nextPath && prevPath !== nextPath) {
     void deleteImageFromBucket(previousAvatarUrl);
   }
-  return publicUrl;
+
+  // Cache-buster para que <Image /> refresque al instante aunque el archivo sobrescrito conserve la misma ruta.
+  return `${publicUrl}?v=${Date.now()}`;
 }
 
 export async function syncUserProfileToSupabase(
