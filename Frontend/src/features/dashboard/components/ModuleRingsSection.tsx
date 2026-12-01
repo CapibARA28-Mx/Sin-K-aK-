@@ -5,7 +5,7 @@ import { modules } from '../../../mocks/modules';
 import { theme } from '../../../theme';
 import type { ModuleId } from '../../../types/module';
 
-export type TrackedModuleId = Exclude<ModuleId, 'dashboard' | 'asistente'>;
+export type TrackedModuleId = Exclude<ModuleId, 'dashboard' | 'asistente' | 'cuenta'>;
 
 type Props = {
   mode: HomeStatusMode;
