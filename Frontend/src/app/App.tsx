@@ -16,19 +16,16 @@ import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
 import type { Exchange } from '../features/asistente/AsistenteScreen';
-import { AuthScreen } from '../features/auth/AuthScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
-import { deleteImageFromBucket, isSupabaseConfigured } from '../lib/supabase';
+import { deleteImageFromBucket } from '../lib/supabase';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
 import { defaultUserProfile, type UserProfile } from '../mocks/userProfile';
 import {
-  getCurrentAuthUser,
   loadLocalUserProfile,
   loadRemoteProfileForUser,
   saveLocalUserProfile,
-  subscribeAuthChanges,
   syncUserProfileToSupabase,
   type AuthUserSummary
 } from '../services/accountService';
@@ -46,20 +43,68 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const fallbackTimer = setTimeout(() => {
+      if (active) setAuthReady(true);
+    }, 5000);
+
     void supabase.auth.getSession().then(({ data }) => {
-      if (active) { setSession(data.session); setAuthReady(true); }
-    }).catch(() => { if (active) setAuthReady(true); });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (active) { setSession(next); setAuthReady(true); }
+      if (active) {
+        clearTimeout(fallbackTimer);
+        setSession(data.session);
+        setAuthReady(true);
+      }
+    }).catch(() => {
+      if (active) {
+        clearTimeout(fallbackTimer);
+        setAuthReady(true);
+      }
     });
-    return () => { active = false; subscription.unsubscribe(); };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
+      if (active) {
+        clearTimeout(fallbackTimer);
+        setSession(next);
+        setAuthReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      clearTimeout(fallbackTimer);
+      subscription.unsubscribe();
+    };
   }, []);
 
-  return <SafeAreaProvider>
-    {!authReady ? <View style={styles.loading}><ActivityIndicator color={theme.colors.surface} /></View>
-      : session ? <SignedInApp key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} />
-        : <AuthScreen />}
-  </SafeAreaProvider>;
+  const handleAuthenticated = () => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setSession(data.session);
+    });
+  };
+
+  return (
+    <SafeAreaProvider>
+      {!authReady ? (
+        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+          <StatusBar barStyle="light-content" />
+          <View style={styles.loading}>
+            <ActivityIndicator color={theme.colors.surface} size="large" />
+            <Text style={styles.loadingText}>Iniciando Sin K'ak'…</Text>
+          </View>
+        </SafeAreaView>
+      ) : session ? (
+        <SignedInApp
+          key={session.user.id}
+          userId={session.user.id}
+          email={session.user.email ?? ''}
+        />
+      ) : (
+        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+          <StatusBar barStyle="light-content" />
+          <AuthGateScreen onAuthenticated={handleAuthenticated} />
+        </SafeAreaView>
+      )}
+    </SafeAreaProvider>
+  );
 }
 
 function SyncStatus({ importPreviousData, appSyncError, appSyncNow }: {
@@ -101,46 +146,32 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
   const [lumiExchanges, setLumiExchanges] = useState<Exchange[]>([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [userProfile, setUserProfile] = useState<UserProfile>(defaultUserProfile);
-  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
-  const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
+  const authUser = useMemo<AuthUserSummary>(() => ({ id: userId, email }), [userId, email]);
   const expiredCleanupRan = useRef(false);
 
   useEffect(() => {
     let active = true;
     void loadLocalUserProfile().then(saved => {
-      if (active) setUserProfile(saved);
-    });
-    void getCurrentAuthUser().then(user => {
       if (!active) return;
-      setAuthUser(user);
-      setAuthChecked(true);
-    });
-    const unsubscribe = subscribeAuthChanges(user => {
-      if (!active) return;
-      setAuthUser(user);
-      setAuthChecked(true);
+      setUserProfile(saved);
+      void loadRemoteProfileForUser(authUser).then(remote => {
+        if (!active) return;
+        if (remote && remote.perfilConfigurado) {
+          setUserProfile(remote);
+          void saveLocalUserProfile(remote);
+        } else if (saved.perfilConfigurado) {
+          void syncUserProfileToSupabase(saved, authUser);
+        }
+      });
     });
     return () => {
       active = false;
-      unsubscribe();
     };
-  }, []);
+  }, [authUser]);
 
-  const handleAuthChanged = (nextUser: AuthUserSummary | null) => {
-    setAuthUser(nextUser);
-    if (!nextUser) {
-      setScreen('dashboard');
-      setSidebarOpen(false);
-      return;
-    }
-    void loadRemoteProfileForUser(nextUser).then(remote => {
-      if (remote && remote.perfilConfigurado) {
-        setUserProfile(remote);
-        void saveLocalUserProfile(remote);
-      } else {
-        void syncUserProfileToSupabase(userProfile, nextUser);
-      }
-    });
+  const handleSignedOut = () => {
+    setScreen('dashboard');
+    setSidebarOpen(false);
   };
 
   const handleSaveProfile = async (next: UserProfile) => {
@@ -239,7 +270,7 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
       <PrototypeProvider userId={userId}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle="light-content" />
-        {!loaded || !authChecked ? (
+        {!loaded ? (
           <View style={styles.loading}>
             {loadError ? (
               <>
@@ -252,8 +283,6 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
               <><ActivityIndicator color={theme.colors.surface} /><Text style={styles.loadingText}>Cargando datos guardados…</Text></>
             )}
           </View>
-        ) : isSupabaseConfigured && !authUser ? (
-          <AuthGateScreen onAuthenticated={handleAuthChanged} />
         ) : <>
         <View style={styles.header}>
           <Pressable
@@ -332,6 +361,15 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
               userProfile={userProfile}
             />
           )}
+          {screen === 'cuenta' && (
+            <CuentaScreen
+              onBack={onBack}
+              profile={userProfile}
+              authUser={authUser}
+              onSignedOut={handleSignedOut}
+              onSaveProfile={handleSaveProfile}
+            />
+          )}
         </ScrollView>
         {screen !== 'asistente' && (
           <LumiFloatingBubble
@@ -352,12 +390,12 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.navy },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
+  loading: { flex: 1, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   loadingText: { color: theme.colors.surface, fontSize: theme.typography.body, marginTop: theme.spacing.md, textAlign: 'center' },
   retryButton: { marginTop: theme.spacing.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.surface, borderRadius: theme.radius.sm },
   syncBanner: { backgroundColor: theme.colors.lavender, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, gap: theme.spacing.xs },
   syncText: { color: theme.colors.navy, fontSize: theme.typography.caption, fontWeight: '600' },
-  scroll: { backgroundColor: theme.colors.background },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   header: {
     backgroundColor: theme.colors.navy,
     paddingHorizontal: theme.spacing.md,
