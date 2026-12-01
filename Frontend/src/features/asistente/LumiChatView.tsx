@@ -30,8 +30,15 @@ export type Exchange = {
 };
 
 const MAX_MESSAGES_PER_WINDOW = 6;
-const RATE_WINDOW_MS = 60_000;
+const RATE_WINDOW_MS = 5 * 60 * 1000;
 const MAX_QUESTION_CHARS = 240;
+
+function formatResetClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
 
 type Props = {
   onNavigate: (id: ModuleId) => void;
@@ -58,6 +65,14 @@ export function LumiChatView({
   const historyRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const { height } = useWindowDimensions();
 
+  // Oculta las preguntas frecuentes automáticamente cuando el usuario cierra el teclado en Android/iOS.
+  useEffect(() => {
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setInputFocused(false);
+    });
+    return () => hideSub.remove();
+  }, []);
+
   // Anima los puntos de "Lumi está pensando..." mientras responde.
   useEffect(() => {
     if (!busy) {
@@ -70,7 +85,7 @@ export function LumiChatView({
     return () => clearInterval(timer);
   }, [busy]);
 
-  // Refresca el reloj para actualizar la cuenta regresiva del límite de mensajes.
+  // Refresca el reloj para actualizar el timer de 5 minutos desde el primer mensaje.
   useEffect(() => {
     if (sentTimestamps.length === 0) return;
     const timer = setInterval(() => {
@@ -84,13 +99,15 @@ export function LumiChatView({
   const recentTimestamps = sentTimestamps.filter(ts => nowMs - ts < RATE_WINDOW_MS);
   const remainingMessages = Math.max(0, MAX_MESSAGES_PER_WINDOW - recentTimestamps.length);
   const isRateLimited = remainingMessages === 0;
-  const retryAfterSeconds = isRateLimited && recentTimestamps.length > 0
-    ? Math.max(1, Math.ceil((RATE_WINDOW_MS - (nowMs - recentTimestamps[0])) / 1000))
-    : 0;
+  const resetRemainingSeconds =
+    recentTimestamps.length > 0
+      ? Math.max(1, Math.ceil((RATE_WINDOW_MS - (nowMs - recentTimestamps[0])) / 1000))
+      : 0;
+  const resetClockLabel = formatResetClock(resetRemainingSeconds);
 
-  // Preguntas frecuentes visibles al escribir o enfocar el campo del chat.
+  // Preguntas frecuentes visibles solo mientras el campo está activo (con teclado abierto).
   const normalizedDraft = draft.trim().toLowerCase();
-  const showSuggestions = (inputFocused || normalizedDraft.length > 0) && !busy;
+  const showSuggestions = inputFocused && !busy;
   const filteredGuides = normalizedDraft
     ? guides.filter(
         g =>
@@ -99,7 +116,7 @@ export function LumiChatView({
           g.moduleLabel.toLowerCase().includes(normalizedDraft)
       )
     : guides;
-  const visibleSuggestions = (filteredGuides.length > 0 ? filteredGuides : guides).slice(0, 4);
+  const visibleSuggestions = (filteredGuides.length > 0 ? filteredGuides : guides).slice(0, 3);
 
   async function ask(question: string) {
     const text = question.trim();
@@ -178,10 +195,18 @@ export function LumiChatView({
   }
 
   const historyHeight = inModal
-    ? Math.max(250, Math.min(430, height * 0.48))
-    : Math.max(280, Math.min(420, height * 0.45));
+    ? showSuggestions
+      ? Math.max(140, Math.min(220, height * 0.24))
+      : Math.max(220, Math.min(360, height * 0.42))
+    : Math.max(260, Math.min(400, height * 0.44));
 
   const canSend = Boolean(draft.trim()) && !busy && !isRateLimited;
+
+  const subtitleText = busy
+    ? `Lumi está pensando${'.'.repeat(thinkingDots)}`
+    : recentTimestamps.length > 0
+      ? `${remainingMessages} mensajes disponibles · Restablece en ${resetClockLabel}`
+      : `${MAX_MESSAGES_PER_WINDOW} mensajes disponibles`;
 
   return (
     <View style={styles.container}>
@@ -190,14 +215,10 @@ export function LumiChatView({
           <View style={styles.lumiBadge}>
             <Text style={styles.lumiBadgeText}>✦</Text>
           </View>
-          <View>
+          <View style={styles.headerTitleWrap}>
             <Text style={styles.chatTitle}>Conversación con Lumi</Text>
-            <Text style={styles.chatSubtitle}>
-              {busy
-                ? `Lumi está pensando${'.'.repeat(thinkingDots)}`
-                : isRateLimited
-                  ? `Espera ${retryAfterSeconds}s para volver a preguntar`
-                  : `${remainingMessages}/${MAX_MESSAGES_PER_WINDOW} mensajes disponibles (por min)`}
+            <Text style={styles.chatSubtitle} numberOfLines={1}>
+              {subtitleText}
             </Text>
           </View>
         </View>
@@ -292,9 +313,19 @@ export function LumiChatView({
 
       {showSuggestions && (
         <View style={styles.suggestionsBox}>
-          <Text style={styles.suggestionsLabel}>
-            {normalizedDraft ? 'PREGUNTAS SUGERIDAS' : 'PREGUNTAS FRECUENTES'}
-          </Text>
+          <View style={styles.suggestionsHeader}>
+            <Text style={styles.suggestionsLabel}>
+              {normalizedDraft ? 'PREGUNTAS SUGERIDAS' : 'PREGUNTAS FRECUENTES'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ocultar preguntas frecuentes"
+              onPress={() => setInputFocused(false)}
+              style={styles.hideSuggestionsBtn}
+            >
+              <Text style={styles.hideSuggestionsText}>Ocultar</Text>
+            </Pressable>
+          </View>
           {visibleSuggestions.map(guide => (
             <Pressable
               key={guide.id}
@@ -318,7 +349,7 @@ export function LumiChatView({
           <View style={styles.limitBanner}>
             <Ionicons name="time-outline" size={16} color={theme.colors.warning} />
             <Text style={styles.limitBannerText}>
-              Límite de {MAX_MESSAGES_PER_WINDOW} mensajes por minuto alcanzado. Podrás enviar otro en {retryAfterSeconds}s.
+              Sin mensajes disponibles. Se restablecerán en {resetClockLabel}.
             </Text>
           </View>
         )}
@@ -338,7 +369,7 @@ export function LumiChatView({
               busy
                 ? 'Esperando respuesta de Lumi…'
                 : isRateLimited
-                  ? `Espera ${retryAfterSeconds}s…`
+                  ? `Disponible en ${resetClockLabel}…`
                   : 'Escribe tu pregunta a Lumi…'
             }
             placeholderTextColor={theme.colors.textMuted}
@@ -404,6 +435,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     gap: theme.spacing.sm
+  },
+  headerTitleWrap: {
+    flex: 1
   },
   lumiBadge: {
     width: 34,
@@ -559,12 +593,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm
   },
+  suggestionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing.xs
+  },
   suggestionsLabel: {
     color: theme.colors.warning,
     fontSize: theme.typography.caption - 1,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    marginBottom: theme.spacing.xs
+    letterSpacing: 0.8
+  },
+  hideSuggestionsBtn: {
+    paddingHorizontal: theme.spacing.xs + 2,
+    paddingVertical: 2
+  },
+  hideSuggestionsText: {
+    color: theme.colors.lavenderStrong,
+    fontSize: theme.typography.caption - 1,
+    fontWeight: '700'
   },
   suggestionItem: {
     flexDirection: 'row',
