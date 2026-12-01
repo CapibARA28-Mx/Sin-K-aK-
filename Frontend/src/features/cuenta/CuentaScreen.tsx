@@ -4,19 +4,20 @@ import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton } from '../../components/ActionButton';
 import { BackToHome } from '../../components/BackToHome';
+import { StatusBadge } from '../../components/StatusBadge';
 import type { UserProfile } from '../../mocks/userProfile';
 import {
+  signOutAccount,
   uploadProfileAvatar,
   type AuthUserSummary
 } from '../../services/accountService';
 import { theme } from '../../theme';
-import { AuthSection } from './components/AuthSection';
 
 type Props = {
   onBack: () => void;
   profile: UserProfile;
   authUser: AuthUserSummary | null;
-  onAuthChanged: (user: AuthUserSummary | null) => void;
+  onSignedOut: () => void;
   onSaveProfile: (next: UserProfile) => Promise<void>;
 };
 
@@ -24,17 +25,29 @@ export function CuentaScreen({
   onBack,
   profile,
   authUser,
-  onAuthChanged,
+  onSignedOut,
   onSaveProfile
 }: Props) {
   const [draft, setDraft] = useState<UserProfile>(profile);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
 
   useEffect(() => {
     setDraft(profile);
   }, [profile]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    const result = await signOutAccount();
+    setSigningOut(false);
+    if (result.ok) {
+      onSignedOut();
+    } else {
+      Alert.alert('Error al cerrar sesión', result.message);
+    }
+  };
 
   const updateField = <K extends keyof UserProfile>(field: K, value: UserProfile[K]) => {
     setDraft(prev => ({ ...prev, [field]: value }));
@@ -109,7 +122,7 @@ export function CuentaScreen({
         <Text style={styles.eyebrow}>CUENTA Y PERFIL</Text>
         <Text style={styles.title}>Mi hogar</Text>
         <Text style={styles.description}>
-          Configura tu foto, inicia sesión y guarda los datos básicos de tu hogar para agilizar reportes a CFE.
+          Administra tu foto, sesión activa y los datos básicos de tu hogar para agilizar reportes a CFE.
         </Text>
       </View>
 
@@ -139,7 +152,7 @@ export function CuentaScreen({
             {draft.titular.trim() || 'Perfil familiar'}
           </Text>
           <Text style={styles.profileEmail}>
-            {authUser?.email ?? 'Sin cuenta vinculada (modo local)'}
+            {authUser?.email ?? 'Sesión local'}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -156,7 +169,25 @@ export function CuentaScreen({
         </View>
       </View>
 
-      <AuthSection authUser={authUser} onAuthChanged={onAuthChanged} />
+      {authUser && (
+        <View style={styles.sessionCard}>
+          <View style={styles.sessionHeader}>
+            <Text style={styles.sectionTitle}>Sesión activa</Text>
+            <StatusBadge label="Verificada" tone="low" showDot />
+          </View>
+          <Text style={styles.sessionEmail}>{authUser.email}</Text>
+          <ActionButton
+            label={signingOut ? 'Cerrando sesión...' : 'Cerrar sesión'}
+            onPress={() => {
+              void handleSignOut();
+            }}
+            disabled={signingOut}
+            variant="outline"
+            fullWidth
+            style={styles.signOutBtn}
+          />
+        </View>
+      )}
 
       <View style={styles.formCard}>
         <Text style={styles.sectionTitle}>Datos básicos del hogar</Text>
@@ -317,6 +348,28 @@ const styles = StyleSheet.create({
     color: theme.colors.surface,
     fontSize: theme.typography.caption,
     fontWeight: '700'
+  },
+  sessionCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginBottom: theme.spacing.lg
+  },
+  sessionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: theme.spacing.xs
+  },
+  sessionEmail: {
+    color: theme.colors.textMuted,
+    fontSize: theme.typography.body,
+    marginTop: theme.spacing.xs
+  },
+  signOutBtn: {
+    marginTop: theme.spacing.md
   },
   formCard: {
     backgroundColor: theme.colors.surface,

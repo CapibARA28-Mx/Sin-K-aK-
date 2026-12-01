@@ -8,6 +8,7 @@ import { OutageStatusBanner } from '../components/OutageStatusBanner';
 import { Sidebar } from '../components/Sidebar';
 import { AlimentosScreen } from '../features/alimentos/AlimentosScreen';
 import { ComunicacionScreen } from '../features/comunicacion/ComunicacionScreen';
+import { AuthGateScreen } from '../features/cuenta/AuthGateScreen';
 import { CuentaScreen } from '../features/cuenta/CuentaScreen';
 import { type TrackedModuleId } from '../features/dashboard/components/ModuleRingsSection';
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
@@ -15,7 +16,7 @@ import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
-import { deleteImageFromBucket } from '../lib/supabase';
+import { deleteImageFromBucket, isSupabaseConfigured } from '../lib/supabase';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
 import { defaultUserProfile, type UserProfile } from '../mocks/userProfile';
@@ -47,6 +48,7 @@ export default function App() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [userProfile, setUserProfile] = useState<UserProfile>(defaultUserProfile);
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
   const expiredCleanupRan = useRef(false);
 
   useEffect(() => {
@@ -55,10 +57,14 @@ export default function App() {
       if (active) setUserProfile(saved);
     });
     void getCurrentAuthUser().then(user => {
-      if (active) setAuthUser(user);
+      if (!active) return;
+      setAuthUser(user);
+      setAuthChecked(true);
     });
     const unsubscribe = subscribeAuthChanges(user => {
-      if (active) setAuthUser(user);
+      if (!active) return;
+      setAuthUser(user);
+      setAuthChecked(true);
     });
     return () => {
       active = false;
@@ -68,7 +74,11 @@ export default function App() {
 
   const handleAuthChanged = (nextUser: AuthUserSummary | null) => {
     setAuthUser(nextUser);
-    if (!nextUser) return;
+    if (!nextUser) {
+      setScreen('dashboard');
+      setSidebarOpen(false);
+      return;
+    }
     void loadRemoteProfileForUser(nextUser).then(remote => {
       if (remote && remote.perfilConfigurado) {
         setUserProfile(remote);
@@ -176,7 +186,7 @@ export default function App() {
       <PrototypeProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle="light-content" />
-        {!loaded ? (
+        {!loaded || !authChecked ? (
           <View style={styles.loading}>
             {loadError ? (
               <>
@@ -189,6 +199,8 @@ export default function App() {
               <><ActivityIndicator color={theme.colors.surface} /><Text style={styles.loadingText}>Cargando datos guardados…</Text></>
             )}
           </View>
+        ) : isSupabaseConfigured && !authUser ? (
+          <AuthGateScreen onAuthenticated={handleAuthChanged} />
         ) : <>
         <View style={styles.header}>
           <Pressable
@@ -249,7 +261,7 @@ export default function App() {
               onBack={onBack}
               profile={userProfile}
               authUser={authUser}
-              onAuthChanged={handleAuthChanged}
+              onSignedOut={() => handleAuthChanged(null)}
               onSaveProfile={handleSaveProfile}
             />
           )}
