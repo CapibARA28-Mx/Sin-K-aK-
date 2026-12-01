@@ -333,7 +333,14 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
             />
           )}
         </ScrollView>
-        {screen !== 'asistente' && <LumiFloatingBubble onNavigate={onNavigate} outageActive={mode === 'apagon'} />}
+        {screen !== 'asistente' && (
+          <LumiFloatingBubble
+            onNavigate={onNavigate}
+            outageActive={mode === 'apagon'}
+            exchanges={lumiExchanges}
+            setExchanges={setLumiExchanges}
+          />
+        )}
         {sidebarOpen && (
           <Sidebar current={screen} email={email} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} onSignOut={() => { void supabase.auth.signOut(); }} />
         )}

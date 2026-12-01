@@ -1,53 +1,41 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Dispatch, SetStateAction } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View
+} from 'react-native';
+import {
+  LumiChatView,
+  type Exchange
+} from '../features/asistente/LumiChatView';
 import { theme } from '../theme';
 import type { ModuleId } from '../types/module';
-import { ActionButton } from './ActionButton';
 
 type Props = {
   onNavigate: (id: ModuleId) => void;
   outageActive?: boolean;
+  exchanges: Exchange[];
+  setExchanges: Dispatch<SetStateAction<Exchange[]>>;
 };
 
-type QuickPrompt = {
-  id: string;
-  question: string;
-  answer: string;
-  target: ModuleId;
-  targetLabel: string;
-};
-
-const quickPrompts: QuickPrompt[] = [
-  {
-    id: 'prompt-refri',
-    question: '¿Cuánto aguanta mi refrigerador sin luz?',
-    answer:
-      'Si permanece cerrado, un refrigerador conserva el frío cerca de 4 horas y un congelador lleno hasta 48 horas. Revisa tus perecederos con prioridad alta.',
-    target: 'alimentos',
-    targetLabel: 'Ir a Alimentos →'
-  },
-  {
-    id: 'prompt-cfe',
-    question: '¿Cómo preparo mi reporte para CFE?',
-    answer:
-      'Reúne tu ubicación, fecha, hora de inicio y descripción de la falla. Si activaste el modo apagón, puedes importar el tiempo sin luz directo al reporte.',
-    target: 'reportes',
-    targetLabel: 'Ir a Reportes CFE →'
-  }
-];
-
-export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) {
+export function LumiFloatingBubble({
+  onNavigate,
+  outageActive = false,
+  exchanges,
+  setExchanges
+}: Props) {
   const [open, setOpen] = useState(false);
   const [showLabel, setShowLabel] = useState(true);
-  const [selectedPromptId, setSelectedPromptId] = useState<string>(quickPrompts[0].id);
 
   useEffect(() => {
     const timer = setTimeout(() => setShowLabel(false), 5000);
     return () => clearTimeout(timer);
   }, []);
-
-  const selectedPrompt =
-    quickPrompts.find(prompt => prompt.id === selectedPromptId) ?? quickPrompts[0];
 
   const handleGoToModule = (target: ModuleId) => {
     setOpen(false);
@@ -58,38 +46,47 @@ export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) 
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Abrir asistente Lumi"
+        accessibilityLabel="Abrir chat con Lumi"
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.fab, !showLabel && styles.fabCompact, pressed && styles.fabPressed]}
+        style={({ pressed }) => [
+          styles.fab,
+          !showLabel && styles.fabCompact,
+          pressed && styles.fabPressed
+        ]}
       >
         <View style={[styles.fabIcon, !showLabel && styles.fabIconCompact]}>
           <Text style={[styles.fabIconText, !showLabel && styles.fabIconTextCompact]}>✦</Text>
         </View>
         {showLabel && <Text style={styles.fabLabel}>Pregúntale a Lumi</Text>}
-        {outageActive && <View style={[styles.activeDot, !showLabel && styles.activeDotCompact]} />}
+        {outageActive && (
+          <View style={[styles.activeDot, !showLabel && styles.activeDotCompact]} />
+        )}
       </Pressable>
 
       <Modal
         visible={open}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <Pressable
             style={styles.backdrop}
             accessibilityRole="button"
-            accessibilityLabel="Cerrar asistente Lumi"
+            accessibilityLabel="Cerrar chat de Lumi"
             onPress={() => setOpen(false)}
           />
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <View style={styles.sheetTitleRow}>
-                <View style={styles.fabIcon}>
-                  <Text style={styles.fabIconText}>✦</Text>
+                <View style={styles.modalIcon}>
+                  <Text style={styles.modalIconText}>✦</Text>
                 </View>
                 <View>
-                  <Text style={styles.sheetTitle}>Lumi · Asistente</Text>
+                  <Text style={styles.sheetTitle}>Lumi · Asistente IA</Text>
                   <Text style={styles.sheetSubtitle}>
                     Orientación rápida durante apagones
                   </Text>
@@ -105,49 +102,14 @@ export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) 
               </Pressable>
             </View>
 
-            <Text style={styles.sectionLabel}>PREGUNTAS RÁPIDAS</Text>
-            <View style={styles.promptList}>
-              {quickPrompts.map(prompt => {
-                const isSelected = prompt.id === selectedPrompt.id;
-                return (
-                  <Pressable
-                    key={prompt.id}
-                    accessibilityRole="button"
-                    onPress={() => setSelectedPromptId(prompt.id)}
-                    style={[styles.promptChip, isSelected && styles.promptChipSelected]}
-                  >
-                    <Text
-                      style={[
-                        styles.promptChipText,
-                        isSelected && styles.promptChipTextSelected
-                      ]}
-                    >
-                      {prompt.question}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.answerBox}>
-              <Text style={styles.answerText}>{selectedPrompt.answer}</Text>
-            </View>
-
-            <View style={styles.sheetActions}>
-              <ActionButton
-                label={selectedPrompt.targetLabel}
-                onPress={() => handleGoToModule(selectedPrompt.target)}
-                fullWidth
-              />
-              <ActionButton
-                label="Abrir asistente →"
-                onPress={() => handleGoToModule('asistente')}
-                variant="secondary"
-                fullWidth
-              />
-            </View>
+            <LumiChatView
+              exchanges={exchanges}
+              setExchanges={setExchanges}
+              onNavigate={handleGoToModule}
+              inModal
+            />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );
@@ -230,32 +192,47 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(5, 13, 27, 0.55)'
+    backgroundColor: 'rgba(5, 13, 27, 0.65)'
   },
   sheet: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.navyMuted,
     borderTopLeftRadius: theme.radius.lg,
     borderTopRightRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
-    paddingBottom: theme.spacing.xl
+    borderTopWidth: 1,
+    borderColor: theme.colors.navyBorder,
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.lg
   },
   sheetHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: theme.spacing.md
+    marginBottom: theme.spacing.sm + 2
   },
   sheetTitleRow: {
     flexDirection: 'row',
     alignItems: 'center'
   },
+  modalIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.navySelected,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: theme.spacing.sm
+  },
+  modalIconText: {
+    color: theme.colors.warning,
+    fontSize: 18
+  },
   sheetTitle: {
-    color: theme.colors.text,
+    color: theme.colors.surface,
     fontSize: theme.typography.section,
     fontWeight: '700'
   },
   sheetSubtitle: {
-    color: theme.colors.textMuted,
+    color: theme.colors.lavenderStrong,
     fontSize: theme.typography.caption
   },
   closeButton: {
@@ -265,52 +242,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   closeText: {
-    color: theme.colors.textMuted,
+    color: theme.colors.lavenderStrong,
     fontSize: 28,
     lineHeight: 30
-  },
-  sectionLabel: {
-    color: theme.colors.textMuted,
-    fontSize: theme.typography.caption,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    marginBottom: theme.spacing.sm
-  },
-  promptList: {
-    gap: theme.spacing.xs + 2,
-    marginBottom: theme.spacing.md
-  },
-  promptChip: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background
-  },
-  promptChipSelected: {
-    backgroundColor: theme.colors.lavender,
-    borderColor: theme.colors.navySelected
-  },
-  promptChipText: {
-    color: theme.colors.text,
-    fontSize: theme.typography.caption + 1,
-    fontWeight: '600'
-  },
-  promptChipTextSelected: {
-    color: theme.colors.navy,
-    fontWeight: '700'
-  },
-  answerBox: {
-    backgroundColor: theme.colors.infoBg,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.md
-  },
-  answerText: {
-    color: theme.colors.text,
-    fontSize: theme.typography.body,
-    lineHeight: 21
-  },
-  sheetActions: { gap: theme.spacing.md }
+  }
 });
