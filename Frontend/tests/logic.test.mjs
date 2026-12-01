@@ -10,6 +10,7 @@ import {
   toWhatsAppNumber
 } from '../src/features/comunicacion/phoneNumber.ts';
 import { initialAppData, parseStoredAppData } from '../src/state/appData.ts';
+import { changesBetween, fromDbDate, toDbDate } from '../src/state/appDataSyncLogic.ts';
 
 test('los días guardados avanzan con la fecha, sin depender de las horas', () => {
   const recordedAt = '2026-11-30T18:00:00.000Z';
@@ -69,4 +70,32 @@ test('la lectura local rechaza datos incompletos en vez de sustituirlos', () => 
     ...initialAppData,
     foodItems: [{ id: 'food-1', name: 'Registro incompleto' }]
   })));
+});
+
+test('los cambios sin conexión distinguen alimentos, reporte y estado del dashboard', () => {
+  const food = { id: 'a', name: 'Leche', storage: 'Refrigerador', priority: 'alta',
+    note: '', reviewed: false, shelfLifeDays: 7, daysInStorage: 1 };
+  const withFood = { ...initialAppData, foodItems: [food] };
+  assert.deepEqual(changesBetween(initialAppData, withFood), [
+    { kind: 'food', id: 'a', action: 'upsert' }
+  ]);
+  assert.deepEqual(changesBetween(withFood, initialAppData), [
+    { kind: 'food', id: 'a', action: 'delete' }
+  ]);
+  const inOutage = { ...initialAppData, mode: 'apagon', outageStartedAt: '2026-11-30T18:00:00.000Z' };
+  assert.deepEqual(changesBetween(initialAppData, inOutage), [
+    { kind: 'dashboard', id: 'dashboard', action: 'upsert' }
+  ]);
+  const report = { numeroServicio: '', titular: '', ubicacion: '', referenciaVisual: '',
+    telefonoContacto: '', fecha: '', horaInicio: '', duracionEstimada: '',
+    descripcionFalla: '', observaciones: '' };
+  assert.deepEqual(changesBetween(initialAppData, { ...initialAppData, reportForm: report }), [
+    { kind: 'report', id: 'draft', action: 'upsert' }
+  ]);
+});
+
+test('la fecha de compra conserva el formato de la app al pasar por Supabase', () => {
+  assert.equal(toDbDate('30/11/2026'), '2026-11-30');
+  assert.equal(fromDbDate('2026-11-30'), '30/11/2026');
+  assert.equal(toDbDate(undefined), null);
 });

@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { supabase as authSupabase } from '../services/supabase';
 
 export const FOOD_IMAGES_BUCKET = 'food-images';
 
@@ -9,16 +9,7 @@ const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        storage: AsyncStorage,
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: false
-      }
-    })
-  : null;
+export const supabase: SupabaseClient | null = isSupabaseConfigured ? authSupabase : null;
 
 function slugifySegment(value: string): string {
   const normalized = value

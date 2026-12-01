@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { randomUUID } from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import {
@@ -214,7 +215,7 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
     const trimmed = name.trim();
     if (!trimmed || uploadingImage) return;
 
-    const itemId = `food-${Date.now()}`;
+    const itemId = randomUUID();
     let finalImageUrl = imageUrl.trim() || undefined;
 
     if (localImageUri) {

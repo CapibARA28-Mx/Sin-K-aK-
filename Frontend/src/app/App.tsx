@@ -62,7 +62,11 @@ export default function App() {
   </SafeAreaProvider>;
 }
 
-function SyncStatus({ importPreviousData }: { importPreviousData: () => Promise<boolean> }) {
+function SyncStatus({ importPreviousData, appSyncError, appSyncNow }: {
+  importPreviousData: () => Promise<boolean>;
+  appSyncError: boolean;
+  appSyncNow: () => Promise<void>;
+}) {
   const { syncError, syncNow, legacyAvailable, importLegacy } = usePrototypeData();
   function confirmImport() {
     Alert.alert('Importar datos de este teléfono', 'Se copiarán los contactos, fichas de salud, recursos y otros datos guardados antes de iniciar sesión a esta cuenta. Comprueba que sea tu cuenta.', [
@@ -78,15 +82,15 @@ function SyncStatus({ importPreviousData }: { importPreviousData: () => Promise<
       })(); } }
     ]);
   }
-  if (!syncError && !legacyAvailable) return null;
+  if (!syncError && !appSyncError && !legacyAvailable) return null;
   return <View style={styles.syncBanner}>
-    {syncError && <Pressable accessibilityRole="button" onPress={() => { void syncNow(); }}><Text style={styles.syncText}>Sincronización pendiente. Revisa internet y la migración de Supabase; toca para reintentar.</Text></Pressable>}
+    {(syncError || appSyncError) && <Pressable accessibilityRole="button" onPress={() => { void syncNow(); void appSyncNow(); }}><Text style={styles.syncText}>Sincronización pendiente. Revisa internet y la migración de Supabase; toca para reintentar.</Text></Pressable>}
     {legacyAvailable && <Pressable accessibilityRole="button" onPress={confirmImport}><Text style={styles.syncText}>Hay datos anteriores en este teléfono. Toca para importarlos a tu cuenta.</Text></Pressable>}
   </View>;
 }
 
 function SignedInApp({ userId, email }: { userId: string; email: string }) {
-  const { data, setData, loaded, loadError, retryLoad, importPreviousData } = usePersistedAppData(userId);
+  const { data, setData, loaded, loadError, syncError: appSyncError, syncNow: appSyncNow, retryLoad, importPreviousData } = usePersistedAppData(userId);
   const { mode, reviewedModules, foodItems, reportForm } = data;
   const outageStartedAt = useMemo(
     () => data.outageStartedAt ? new Date(data.outageStartedAt) : null,
@@ -289,7 +293,7 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
           onToggleMode={handleToggleMode}
           onNavigate={onNavigate}
         />
-        <SyncStatus importPreviousData={importPreviousData} />
+        <SyncStatus importPreviousData={importPreviousData} appSyncError={appSyncError} appSyncNow={appSyncNow} />
         <ScrollView key={screen} style={styles.scroll} contentContainerStyle={styles.content}>
           {screen === 'dashboard' && (
             <DashboardScreen
