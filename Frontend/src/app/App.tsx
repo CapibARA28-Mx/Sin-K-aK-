@@ -12,6 +12,7 @@ import { type TrackedModuleId } from '../features/dashboard/components/ModuleRin
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
+import type { Exchange } from '../features/asistente/AsistenteScreen';
 import { AuthScreen } from '../features/auth/AuthScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
@@ -78,6 +79,7 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
   );
   const [screen, setScreen] = useState<ModuleId>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [lumiExchanges, setLumiExchanges] = useState<Exchange[]>([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const handleAddFoodItem = (newItem: HouseholdFoodItem) => {
@@ -181,9 +183,6 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
               <Text style={styles.subtitle} numberOfLines={1}>Preparación ante apagones</Text>
             </View>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Cerrar sesión de ${email}`} onPress={() => { void supabase.auth.signOut(); }} style={styles.signOut}>
-            <Text style={styles.signOutText}>Salir</Text>
-          </Pressable>
         </View>
         <OutageStatusBanner
           mode={mode}
@@ -209,7 +208,7 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
           {screen === 'salud' && <SaludScreen onBack={onBack} />}
           {screen === 'seguridad' && <SeguridadScreen onBack={onBack} />}
           {screen === 'comunicacion' && <ComunicacionScreen onBack={onBack} />}
-          {screen === 'asistente' && <AsistenteScreen onBack={onBack} onNavigate={onNavigate} />}
+          {screen === 'asistente' && <AsistenteScreen onBack={onBack} onNavigate={onNavigate} exchanges={lumiExchanges} setExchanges={setLumiExchanges} />}
           {screen === 'alimentos' && (
             <AlimentosScreen
               onBack={onBack}
@@ -233,7 +232,7 @@ function SignedInApp({ userId, email }: { userId: string; email: string }) {
         </ScrollView>
         {screen !== 'asistente' && <LumiFloatingBubble onNavigate={onNavigate} outageActive={mode === 'apagon'} />}
         {sidebarOpen && (
-          <Sidebar current={screen} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} />
+          <Sidebar current={screen} email={email} onClose={() => setSidebarOpen(false)} onNavigate={onNavigate} onSignOut={() => { void supabase.auth.signOut(); }} />
         )}
         </>}
       </SafeAreaView>
@@ -248,8 +247,6 @@ const styles = StyleSheet.create({
   retryButton: { marginTop: theme.spacing.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.surface, borderRadius: theme.radius.sm },
   syncBanner: { backgroundColor: theme.colors.lavender, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, gap: theme.spacing.xs },
   syncText: { color: theme.colors.navy, fontSize: theme.typography.caption, fontWeight: '600' },
-  signOut: { padding: theme.spacing.sm },
-  signOutText: { color: theme.colors.surface, fontSize: theme.typography.caption, fontWeight: '700' },
   scroll: { backgroundColor: theme.colors.background },
   header: {
     backgroundColor: theme.colors.navy,

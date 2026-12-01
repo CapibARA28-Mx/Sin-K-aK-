@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme';
 import type { ModuleId } from '../types/module';
@@ -38,7 +38,13 @@ const quickPrompts: QuickPrompt[] = [
 
 export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) {
   const [open, setOpen] = useState(false);
+  const [showLabel, setShowLabel] = useState(true);
   const [selectedPromptId, setSelectedPromptId] = useState<string>(quickPrompts[0].id);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowLabel(false), 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const selectedPrompt =
     quickPrompts.find(prompt => prompt.id === selectedPromptId) ?? quickPrompts[0];
@@ -54,13 +60,13 @@ export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) 
         accessibilityRole="button"
         accessibilityLabel="Abrir asistente Lumi"
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        style={({ pressed }) => [styles.fab, !showLabel && styles.fabCompact, pressed && styles.fabPressed]}
       >
-        <View style={styles.fabIcon}>
-          <Text style={styles.fabIconText}>✦</Text>
+        <View style={[styles.fabIcon, !showLabel && styles.fabIconCompact]}>
+          <Text style={[styles.fabIconText, !showLabel && styles.fabIconTextCompact]}>✦</Text>
         </View>
-        <Text style={styles.fabLabel}>Pregúntale a Lumi</Text>
-        {outageActive && <View style={styles.activeDot} />}
+        {showLabel && <Text style={styles.fabLabel}>Pregúntale a Lumi</Text>}
+        {outageActive && <View style={[styles.activeDot, !showLabel && styles.activeDotCompact]} />}
       </Pressable>
 
       <Modal
@@ -127,17 +133,19 @@ export function LumiFloatingBubble({ onNavigate, outageActive = false }: Props) 
               <Text style={styles.answerText}>{selectedPrompt.answer}</Text>
             </View>
 
-            <ActionButton
-              label={selectedPrompt.targetLabel}
-              onPress={() => handleGoToModule(selectedPrompt.target)}
-              fullWidth
-            />
-            <ActionButton
-              label="Abrir asistente →"
-              onPress={() => handleGoToModule('asistente')}
-              variant="secondary"
-              fullWidth
-            />
+            <View style={styles.sheetActions}>
+              <ActionButton
+                label={selectedPrompt.targetLabel}
+                onPress={() => handleGoToModule(selectedPrompt.target)}
+                fullWidth
+              />
+              <ActionButton
+                label="Abrir asistente →"
+                onPress={() => handleGoToModule('asistente')}
+                variant="secondary"
+                fullWidth
+              />
+            </View>
           </View>
         </View>
       </Modal>
@@ -169,6 +177,13 @@ const styles = StyleSheet.create({
   fabPressed: {
     opacity: 0.88
   },
+  fabCompact: {
+    width: 56,
+    height: 56,
+    padding: 0,
+    justifyContent: 'center',
+    backgroundColor: theme.colors.navySelected
+  },
   fabIcon: {
     width: 32,
     height: 32,
@@ -182,6 +197,11 @@ const styles = StyleSheet.create({
     color: theme.colors.lavender,
     fontSize: 16
   },
+  fabIconTextCompact: { fontSize: 22, transform: [{ translateX: 2 }] },
+  fabIconCompact: {
+    marginRight: 0,
+    backgroundColor: 'transparent'
+  },
   fabLabel: {
     color: theme.colors.surface,
     fontSize: theme.typography.caption + 2,
@@ -193,6 +213,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: theme.colors.warning,
     marginLeft: theme.spacing.sm
+  },
+  activeDotCompact: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    marginLeft: 0
   },
   modalOverlay: {
     flex: 1,
@@ -285,5 +311,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     fontSize: theme.typography.body,
     lineHeight: 21
-  }
+  },
+  sheetActions: { gap: theme.spacing.md }
 });
