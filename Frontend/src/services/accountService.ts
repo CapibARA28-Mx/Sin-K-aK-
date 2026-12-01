@@ -1,0 +1,211 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  deleteImageFromBucket,
+  isSupabaseConfigured,
+  supabase,
+  uploadImageToBucket
+} from '../lib/supabase';
+import { defaultUserProfile, type UserProfile } from '../mocks/userProfile';
+import { ensureSupabaseHomeProfile } from './supabaseSync';
+
+const USER_PROFILE_STORAGE_KEY = '@sinkak/user-profile/v1';
+
+export type AuthUserSummary = {
+  id: string;
+  email: string;
+};
+
+export type AuthActionResult = {
+  ok: boolean;
+  message: string;
+  user?: AuthUserSummary | null;
+};
+
+export async function loadLocalUserProfile(): Promise<UserProfile> {
+  try {
+    const raw = await AsyncStorage.getItem(USER_PROFILE_STORAGE_KEY);
+    if (!raw) return defaultUserProfile;
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    return {
+      titular: typeof parsed.titular === 'string' ? parsed.titular : '',
+      avatarUrl: typeof parsed.avatarUrl === 'string' ? parsed.avatarUrl : undefined,
+      numeroServicio: typeof parsed.numeroServicio === 'string' ? parsed.numeroServicio : '',
+      direccionCompleta:
+        typeof parsed.direccionCompleta === 'string' ? parsed.direccionCompleta : '',
+      referenciaVisual:
+        typeof parsed.referenciaVisual === 'string' ? parsed.referenciaVisual : '',
+      telefonoContacto:
+        typeof parsed.telefonoContacto === 'string' ? parsed.telefonoContacto : '',
+      perfilConfigurado: Boolean(parsed.perfilConfigurado)
+    };
+  } catch {
+    return defaultUserProfile;
+  }
+}
+
+export async function saveLocalUserProfile(profile: UserProfile): Promise<void> {
+  await AsyncStorage.setItem(USER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+}
+
+export async function getCurrentAuthUser(): Promise<AuthUserSummary | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user?.id || !data.user.email) return null;
+    return { id: data.user.id, email: data.user.email };
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeAuthChanges(
+  callback: (user: AuthUserSummary | null) => void
+): () => void {
+  if (!isSupabaseConfigured || !supabase) return () => {};
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const user = session?.user;
+    if (user?.id && user.email) {
+      callback({ id: user.id, email: user.email });
+    } else {
+      callback(null);
+    }
+  });
+  return () => {
+    data.subscription.unsubscribe();
+  };
+}
+
+export async function signInWithEmail(
+  email: string,
+  password: string
+): Promise<AuthActionResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: 'Supabase no está configurado en este dispositivo.' };
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password
+  });
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+  const user =
+    data.user?.id && data.user.email ? { id: data.user.id, email: data.user.email } : null;
+  return { ok: true, message: 'Sesión iniciada correctamente.', user };
+}
+
+export async function signUpWithEmail(
+  email: string,
+  password: string
+): Promise<AuthActionResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: 'Supabase no está configurado en este dispositivo.' };
+  }
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password
+  });
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+  const user =
+    data.user?.id && data.user.email ? { id: data.user.id, email: data.user.email } : null;
+  const needsConfirm = !data.session;
+  return {
+    ok: true,
+    message: needsConfirm
+      ? 'Cuenta creada. Revisa tu correo para confirmar tu cuenta y luego inicia sesión.'
+      : 'Cuenta creada e iniciada correctamente.',
+    user: needsConfirm ? null : user
+  };
+}
+
+export async function signOutAccount(): Promise<AuthActionResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, message: 'Sesión cerrada.' };
+  }
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+  return { ok: true, message: 'Sesión cerrada correctamente.' };
+}
+
+export async function uploadProfileAvatar(
+  localUri: string,
+  previousAvatarUrl?: string
+): Promise<string> {
+  const profileId = (await ensureSupabaseHomeProfile()) ?? `local-${Date.now()}`;
+  const path = `avatars/${profileId}-${Date.now()}.png`;
+  const publicUrl = await uploadImageToBucket(localUri, path);
+  if (!publicUrl) {
+    throw new Error('No se recibió URL pública del avatar.');
+  }
+  if (previousAvatarUrl) {
+    void deleteImageFromBucket(previousAvatarUrl);
+  }
+  return publicUrl;
+}
+
+export async function syncUserProfileToSupabase(
+  profile: UserProfile,
+  authUser: AuthUserSummary | null
+): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const profileId = await ensureSupabaseHomeProfile();
+  if (!profileId) return false;
+
+  try {
+    const payload: Record<string, unknown> = {
+      titular: profile.titular,
+      avatar_url: profile.avatarUrl ?? null,
+      numero_servicio_rpu: profile.numeroServicio,
+      direccion_completa: profile.direccionCompleta,
+      referencia_visual: profile.referenciaVisual,
+      telefono_contacto: profile.telefonoContacto,
+      perfil_configurado: profile.perfilConfigurado
+    };
+
+    if (authUser?.id) {
+      payload.user_id = authUser.id;
+    }
+
+    const { error } = await supabase
+      .from('home_profiles')
+      .update(payload)
+      .eq('id', profileId);
+
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadRemoteProfileForUser(
+  authUser: AuthUserSummary
+): Promise<UserProfile | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from('home_profiles')
+      .select(
+        'titular, avatar_url, numero_servicio_rpu, direccion_completa, referencia_visual, telefono_contacto, perfil_configurado'
+      )
+      .eq('user_id', authUser.id)
+      .maybeSingle();
+
+    if (error || !data) return null;
+
+    return {
+      titular: String(data.titular ?? ''),
+      avatarUrl: data.avatar_url ? String(data.avatar_url) : undefined,
+      numeroServicio: String(data.numero_servicio_rpu ?? ''),
+      direccionCompleta: String(data.direccion_completa ?? ''),
+      referenciaVisual: String(data.referencia_visual ?? ''),
+      telefonoContacto: String(data.telefono_contacto ?? ''),
+      perfilConfigurado: Boolean(data.perfil_configurado)
+    };
+  } catch {
+    return null;
+  }
+}
