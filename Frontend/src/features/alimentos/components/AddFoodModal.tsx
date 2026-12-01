@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -166,7 +167,7 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
     if (!trimmed) return;
 
     onSave({
-      id: `food-${Date.now()}`,
+      id: randomUUID(),
       name: trimmed,
       storage,
       priority,
