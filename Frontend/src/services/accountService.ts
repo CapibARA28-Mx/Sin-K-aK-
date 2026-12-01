@@ -79,6 +79,23 @@ export function subscribeAuthChanges(
   };
 }
 
+function formatAuthError(rawMessage: string): string {
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes('already registered') || lower.includes('already exists')) {
+    return 'Ya existe una cuenta registrada con este correo. Inicia sesión o restablece tu contraseña.';
+  }
+  if (lower.includes('invalid login credentials')) {
+    return 'Correo o contraseña incorrectos.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada o spam.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Demasiados intentos seguidos. Espera un momento e inténtalo de nuevo.';
+  }
+  return rawMessage;
+}
+
 export async function signInWithEmail(
   email: string,
   password: string
@@ -87,11 +104,11 @@ export async function signInWithEmail(
     return { ok: false, message: 'Supabase no está configurado en este dispositivo.' };
   }
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
+    email: email.trim().toLowerCase(),
     password
   });
   if (error) {
-    return { ok: false, message: error.message };
+    return { ok: false, message: formatAuthError(error.message) };
   }
   const user =
     data.user?.id && data.user.email ? { id: data.user.id, email: data.user.email } : null;
@@ -107,12 +124,22 @@ export async function signUpWithEmail(
     return { ok: false, message: 'Supabase no está configurado en este dispositivo.' };
   }
   const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
+    email: email.trim().toLowerCase(),
     password
   });
   if (error) {
-    return { ok: false, message: error.message };
+    return { ok: false, message: formatAuthError(error.message) };
   }
+
+  // En Supabase, si el correo ya existe con confirmación activa, identities viene vacío.
+  if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
+    return {
+      ok: false,
+      message:
+        'Ya existe una cuenta registrada con este correo. Inicia sesión o restablece tu contraseña.'
+    };
+  }
+
   const user =
     data.user?.id && data.user.email ? { id: data.user.id, email: data.user.email } : null;
   const needsConfirm = !data.session;
@@ -122,6 +149,21 @@ export async function signUpWithEmail(
       ? 'Cuenta creada. Revisa tu correo para confirmar tu cuenta y luego inicia sesión.'
       : 'Cuenta creada e iniciada correctamente.',
     user: needsConfirm ? null : user
+  };
+}
+
+export async function requestPasswordReset(email: string): Promise<AuthActionResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: 'Supabase no está configurado en este dispositivo.' };
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+  if (error) {
+    return { ok: false, message: formatAuthError(error.message) };
+  }
+  return {
+    ok: true,
+    message:
+      'Si el correo está registrado, enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja de entrada o spam.'
   };
 }
 
