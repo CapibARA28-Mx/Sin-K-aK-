@@ -1,5 +1,6 @@
 import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
+import { buildOrderedFoodImagePath, uploadImageToBucket } from '../lib/supabase';
 import { initialAppData, parseStoredAppData, type AppData } from '../state/appData';
 import { fromDbDate, toDbDate } from '../state/appDataSyncLogic';
 import { supabase } from './supabase';
@@ -76,12 +77,15 @@ export async function writeAppChange(profileId: string, change: AppChange, data:
   if (change.action === 'delete' || !item) {
     dataOrThrow(await supabase.from('household_foods').delete().eq('id', change.id).eq('profile_id', profileId));
   } else {
+    const imageUrl = item.imageUrl && !/^https?:\/\//i.test(item.imageUrl)
+      ? await uploadImageToBucket(item.imageUrl, buildOrderedFoodImagePath(item.storage, item.name, item.id))
+      : item.imageUrl;
     dataOrThrow(await supabase.from('household_foods').upsert({
       id: item.id, profile_id: profileId, name: item.name, storage_location: item.storage,
       priority: item.priority, note: item.note, reviewed: item.reviewed,
       shelf_life_days: item.shelfLifeDays, days_in_storage: item.daysInStorage,
       purchase_date: toDbDate(item.purchaseDate), recorded_at: item.recordedAt ?? new Date().toISOString(),
-      image_url: item.imageUrl ?? null, reviewed_at: item.reviewed ? new Date().toISOString() : null
+      image_url: imageUrl ?? null, reviewed_at: item.reviewed ? new Date().toISOString() : null
     }));
   }
 }

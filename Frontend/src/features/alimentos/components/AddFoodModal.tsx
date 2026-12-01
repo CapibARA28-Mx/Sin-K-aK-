@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { randomUUID } from 'expo-crypto';
-import { useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Modal,
   Pressable,
@@ -13,6 +15,11 @@ import {
   View
 } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
+import {
+  buildOrderedFoodImagePath,
+  isSupabaseConfigured,
+  uploadImageToBucket
+} from '../../../lib/supabase';
 import {
   foodPriorityMeta,
   type FoodPriority,
@@ -31,6 +38,7 @@ import {
   searchOpenFoodFacts,
   type OpenFoodFactsProduct
 } from '../../../services/openFoodFacts';
+import { fetchFoodCatalogFromSupabase } from '../../../services/supabaseSync';
 import { theme } from '../../../theme';
 
 type ModalStep = 'choose' | 'search' | 'form';
@@ -47,6 +55,7 @@ type Props = {
 
 export function AddFoodModal({ visible, onClose, onSave }: Props) {
   const [step, setStep] = useState<ModalStep>('choose');
+  const [catalog, setCatalog] = useState<FoodCatalogItem[]>(usdaFoodCatalog);
   const [searchQuery, setSearchQuery] = useState('');
   const [onlineResults, setOnlineResults] = useState<OpenFoodFactsProduct[]>([]);
   const [searchingOnline, setSearchingOnline] = useState(false);
@@ -55,6 +64,8 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [localImageUri, setLocalImageUri] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [priority, setPriority] = useState<FoodPriority>('alta');
   const [storage, setStorage] = useState<FoodStorage>('Refrigerador');
   const [shelfLifeDays, setShelfLifeDays] = useState('7');
@@ -62,6 +73,19 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
   const [daysInStorage, setDaysInStorage] = useState('0');
   const [purchaseDate, setPurchaseDate] = useState(() => formatShortDate(new Date()));
   const [selectedCatalog, setSelectedCatalog] = useState<FoodCatalogItem | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    void fetchFoodCatalogFromSupabase().then(remoteCatalog => {
+      if (active && remoteCatalog && remoteCatalog.length > 0) {
+        setCatalog(remoteCatalog);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible]);
 
   const resetAll = () => {
     setStep('choose');
@@ -71,6 +95,8 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
     setName('');
     setNote('');
     setImageUrl('');
+    setLocalImageUri(null);
+    setUploadingImage(false);
     setPriority('alta');
     setStorage('Refrigerador');
     setShelfLifeDays('7');
@@ -87,12 +113,12 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const catalogMatches = normalizedQuery
-    ? usdaFoodCatalog.filter(
+    ? catalog.filter(
         entry =>
           entry.name.toLowerCase().includes(normalizedQuery) ||
           entry.category.toLowerCase().includes(normalizedQuery)
       )
-    : usdaFoodCatalog;
+    : catalog;
 
   const computeElapsedDays = (): number => {
     if (dateMode === 'dias') {
@@ -162,18 +188,66 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
     }
   };
 
-  const handleSubmit = () => {
+  const handlePickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Permiso necesario',
+        'Necesitamos acceso a tu galería para seleccionar una foto del alimento.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.75
+    });
+
+    if (!result.canceled && result.assets[0]?.uri) {
+      setLocalImageUri(result.assets[0].uri);
+      setImageUrl('');
+    }
+  };
+
+  const handleSubmit = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || uploadingImage) return;
+
+    const itemId = randomUUID();
+    let finalImageUrl = imageUrl.trim() || undefined;
+
+    if (localImageUri) {
+      if (isSupabaseConfigured) {
+        setUploadingImage(true);
+        try {
+          const orderedPath = buildOrderedFoodImagePath(storage, trimmed, itemId);
+          const uploadedUrl = await uploadImageToBucket(localImageUri, orderedPath);
+          finalImageUrl = uploadedUrl ?? localImageUri;
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'Error de red o permisos';
+          Alert.alert(
+            'Imagen guardada solo en este teléfono',
+            `No se pudo subir al bucket (${reason}). Se guardó localmente.`
+          );
+          finalImageUrl = localImageUri;
+        } finally {
+          setUploadingImage(false);
+        }
+      } else {
+        finalImageUrl = localImageUri;
+      }
+    }
 
     onSave({
-      id: randomUUID(),
+      id: itemId,
       name: trimmed,
       storage,
       priority,
       note: note.trim(),
       reviewed: false,
-      imageUrl: imageUrl.trim() || undefined,
+      imageUrl: finalImageUrl,
       shelfLifeDays: parsedShelfDays,
       daysInStorage: computeElapsedDays(),
       recordedAt: new Date().toISOString(),
@@ -480,11 +554,33 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
                   ))}
                 </View>
 
-                <Text style={styles.fieldLabel}>URL de imagen (opcional)</Text>
+                <Text style={styles.fieldLabel}>Imagen del alimento (opcional)</Text>
+                <View style={styles.photoRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handlePickImage}
+                    style={styles.photoPickerBtn}
+                  >
+                    <Ionicons name="image-outline" size={18} color={theme.colors.navy} />
+                    <Text style={styles.photoPickerText}>
+                      {localImageUri ? 'Cambiar foto de galería' : 'Elegir foto de galería'}
+                    </Text>
+                  </Pressable>
+                  {(localImageUri || imageUrl.trim() !== '') && (
+                    <Image
+                      source={{ uri: localImageUri ?? imageUrl.trim() }}
+                      style={styles.photoPreview}
+                    />
+                  )}
+                </View>
+
                 <TextInput
                   value={imageUrl}
-                  onChangeText={setImageUrl}
-                  placeholder="Pega una URL de imagen si deseas agregar foto"
+                  onChangeText={value => {
+                    setImageUrl(value);
+                    if (value.trim()) setLocalImageUri(null);
+                  }}
+                  placeholder="O pega una URL de imagen"
                   placeholderTextColor={theme.colors.textMuted}
                   autoCapitalize="none"
                   style={styles.input}
@@ -500,9 +596,11 @@ export function AddFoodModal({ visible, onClose, onSave }: Props) {
                 />
 
                 <ActionButton
-                  label="Guardar alimento"
-                  onPress={handleSubmit}
-                  disabled={!name.trim()}
+                  label={uploadingImage ? 'Subiendo foto y guardando...' : 'Guardar alimento'}
+                  onPress={() => {
+                    void handleSubmit();
+                  }}
+                  disabled={!name.trim() || uploadingImage}
                   fullWidth
                   style={styles.submitBtn}
                 />
@@ -779,6 +877,36 @@ const styles = StyleSheet.create({
   },
   chipTextSelected: {
     color: theme.colors.surface
+  },
+  photoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm
+  },
+  photoPickerBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xs + 2,
+    backgroundColor: theme.colors.food,
+    borderWidth: 1,
+    borderColor: theme.colors.warning,
+    borderRadius: theme.radius.sm,
+    paddingVertical: theme.spacing.sm + 2,
+    paddingHorizontal: theme.spacing.md
+  },
+  photoPickerText: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
+  },
+  photoPreview: {
+    width: 46,
+    height: 46,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.background
   },
   submitBtn: {
     marginTop: theme.spacing.lg
