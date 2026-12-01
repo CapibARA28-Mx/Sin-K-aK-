@@ -27,9 +27,11 @@ function requireData<T>(result: { data: T; error: { message: string } | null }):
 }
 
 export async function ensureHome(userId: string): Promise<{ id: string; created: boolean }> {
-  // La versión anterior del esquema tenía políticas abiertas. No sincronizar
-  // información privada hasta que la migración de seguridad esté aplicada.
-  expect(await supabase.from('food_catalog').select('outage_review_after_hours_fridge').limit(1));
+  // Esta función existe después de aplicar 002_auth_rls.sql. El esquema base
+  // permite acceso sin cuenta, por eso se comprueba antes de escribir datos.
+  expect(await supabase.rpc('is_my_home_profile', {
+    target_profile_id: '00000000-0000-0000-0000-000000000000'
+  }));
   const found = expect(await supabase.from('home_profiles').select('id').eq('user_id', userId).maybeSingle());
   if (found) return { id: found.id, created: false };
 

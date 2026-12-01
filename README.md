@@ -22,7 +22,7 @@ npm run start
 
 Escanea el código QR con Expo Go en Android. Dentro de `Frontend/`, ejecuta `npm run typecheck` para comprobar los tipos y `npm test` para revisar cálculos de alimentos y formatos de teléfono.
 
-Antes de probar la sincronización, crea `Frontend/.env` siguiendo `Frontend/.env.example` y aplica `Backend/schema/002_secure_existing.sql` en el proyecto Supabase existente. Inicia sesión con una cuenta de Supabase Auth. Si ya había datos de estos módulos en el teléfono, usa la opción de importación que aparece después de iniciar sesión.
+Antes de probar la sincronización, crea `Frontend/.env` siguiendo `Frontend/.env.example`. En el proyecto Supabase con `Backend/schema/schema.sql`, aplica después `Backend/schema/002_auth_rls.sql`. Inicia sesión con una cuenta de Supabase Auth. Si ya había datos de estos módulos en el teléfono, usa la opción de importación que aparece después de iniciar sesión.
 
 El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la vista previa de `Diseño.fig`.
 

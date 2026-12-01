@@ -1,11 +1,11 @@
 # Backend de Sin K'ak'
 
-API en Python con FastAPI y conexión a Supabase. Incluye el punto de entrada de Lumi; la IA predictiva sigue pendiente. El esquema SQL está en [`schema/001_initial.sql`](schema/001_initial.sql). La app Android se comunica directamente con Supabase Auth y Data API para sincronizar Salud, Seguridad y Comunicación con las políticas de acceso por usuario.
+API en Python con FastAPI y conexión a Supabase. Incluye el punto de entrada de Lumi; la IA predictiva sigue pendiente. El esquema actual está en [`schema/schema.sql`](schema/schema.sql) y su migración de acceso por cuenta en [`schema/002_auth_rls.sql`](schema/002_auth_rls.sql). La app Android se comunica directamente con Supabase Auth y Data API para sincronizar Salud, Seguridad y Comunicación.
 
 ## Preparar Supabase
 
-1. **Para el proyecto Supabase ya existente**, ejecuta `schema/002_secure_existing.sql` en el **SQL Editor**. La comprobación de solo lectura mostró que aún tiene el esquema anterior y que permite consultar un perfil de hogar sin iniciar sesión. Esta migración cierra el acceso público y deja los perfiles anteriores aislados porque todavía no tienen `user_id`. Después habrá que asociar cada perfil con la cuenta correcta; la migración no adivina quién es el dueño.
-2. Para una instalación totalmente nueva, ejecuta únicamente `schema/001_initial.sql`. La clave publicable no puede crear tablas ni políticas.
+1. Si el proyecto ya tiene las tablas de `schema/schema.sql`, ejecuta `schema/002_auth_rls.sql` en el **SQL Editor**. Si es una instalación nueva, ejecuta primero `schema/schema.sql` y enseguida `schema/002_auth_rls.sql`. El esquema base tiene políticas temporales abiertas: no dejes la instalación a medias. La clave publicable no puede crear tablas ni políticas.
+2. Los perfiles creados antes del inicio de sesión tienen `user_id` vacío. Asócialos a la cuenta correcta de forma administrativa si necesitas conservarlos; la migración no puede adivinar a quién pertenecen. No vuelvas a ejecutar `schema/schema.sql` después de la migración porque reinstala las políticas temporales.
 3. Configura **Authentication → Providers → Email** para las cuentas con correo y contraseña. Si se exige confirmar el correo, cada usuario debe confirmarlo antes de iniciar sesión. La clave publicable por sí sola no identifica al usuario.
 
 ## Iniciar la API

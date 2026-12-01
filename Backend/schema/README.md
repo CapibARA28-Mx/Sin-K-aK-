@@ -1,6 +1,6 @@
 # Esquema de Supabase
 
-`001_initial.sql` crea las tablas, índices, disparadores, políticas de acceso y el bucket privado `food-images` para una instalación nueva.
+`schema.sql` es el esquema base actual. `002_auth_rls.sql` lo adapta para cuentas de Supabase Auth: un hogar por cuenta, políticas por usuario y escritura de imágenes dentro de la carpeta del usuario. Para una instalación nueva, ejecuta ambos archivos en ese orden. En una base que ya tiene las tablas de `schema.sql`, ejecuta solo `002_auth_rls.sql`. No vuelvas a ejecutar `schema.sql` después: vuelve a crear las políticas temporales de acceso abierto.
 
 | Módulo | Tablas |
 | --- | --- |
@@ -11,6 +11,6 @@
 | Alimentos | `food_catalog`, `household_foods` |
 | Reportes | `cfe_reports` |
 
-Cada hogar pertenece a `auth.users.id`. Las políticas de seguridad a nivel de fila permiten a una sesión autenticada acceder solo a los registros de su hogar. `food_catalog` es de lectura pública. Los archivos de `food-images` deben guardarse bajo `<user_id>/nombre-de-archivo`.
+Después de aplicar `002_auth_rls.sql`, cada hogar nuevo pertenece a `auth.users.id`. Las políticas de seguridad a nivel de fila permiten a una sesión autenticada acceder solo a los registros de su hogar. Los perfiles anteriores sin `user_id` requieren asociación administrativa si se van a conservar. `food_catalog` y la lectura del bucket `food-images` son públicos; la escritura de archivos requiere la ruta `<user_id>/nombre-de-archivo`.
 
-`002_secure_existing.sql` está destinado a la versión anterior del esquema. Revoca el acceso de la función `anon`, reemplaza las políticas abiertas y hace privado el bucket. Los perfiles existentes quedan inaccesibles porque su `user_id` es `NULL` hasta que un administrador los asocie a su usuario de Supabase Auth. El campo antiguo `device_id` se conserva para facilitar esa asociación. No ejecutes `001_initial.sql` sobre una base existente como si fuera una migración.
+`001_initial.sql` y `002_secure_existing.sql` pertenecen a una propuesta anterior, con nombres de columnas y privacidad de imágenes distintos. No los combines con la ruta actual `schema.sql` → `002_auth_rls.sql`.
