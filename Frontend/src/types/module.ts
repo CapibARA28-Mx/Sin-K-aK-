@@ -1,4 +1,4 @@
-export type ModuleId = 'dashboard' | 'asistente' | 'salud' | 'alimentos' | 'seguridad' | 'comunicacion' | 'reportes';
+export type ModuleId = 'dashboard' | 'asistente' | 'cuenta' | 'salud' | 'alimentos' | 'seguridad' | 'comunicacion' | 'reportes';
 
 export type ModuleDefinition = {
   id: ModuleId;
