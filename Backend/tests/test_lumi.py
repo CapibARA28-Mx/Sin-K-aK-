@@ -22,6 +22,29 @@ class FakeOpenAIClient:
         return type("Response", (), {"output_text": "Consejo breve"})()
 
 
+class FakeGeminiResponse:
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {"candidates": [{"content": {"parts": [{"text": "Consejo breve"}]}}]}
+
+
+class FakeGeminiClient:
+    def __init__(self, **kwargs):
+        self.last_call = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
+
+    def post(self, url, **kwargs):
+        self.last_call = (url, kwargs)
+        return FakeGeminiResponse()
+
+
 class LumiApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
@@ -57,6 +80,26 @@ class LumiApiTests(unittest.TestCase):
         self.assertEqual(fake.last_call["model"], "test-model")
         self.assertEqual(fake.last_call["input"][-1], {"role": "user", "content": "¿Qué hago?"})
         self.assertIs(fake.last_call["store"], False)
+
+    def test_gemini_adapter_uses_system_instructions_and_history(self):
+        fake = FakeGeminiClient()
+        with patch.object(lumi.httpx, "Client", return_value=fake):
+            answer = lumi.GeminiProvider("test-key", "gemini-3.5-flash-lite").answer(
+                "¿Qué hago?", [lumi.Turn(role="assistant", content="Prepara una linterna")]
+            )
+        self.assertEqual(answer, "Consejo breve")
+        url, options = fake.last_call
+        self.assertIn("gemini-3.5-flash-lite:generateContent", url)
+        self.assertEqual(options["headers"]["x-goog-api-key"], "test-key")
+        self.assertIn("Eres Lumi", options["json"]["systemInstruction"]["parts"][0]["text"])
+        self.assertEqual(options["json"]["contents"][0]["role"], "model")
+        self.assertEqual(options["json"]["contents"][-1]["parts"][0]["text"], "¿Qué hago?")
+
+    def test_configured_provider_selects_gemini(self):
+        with patch.dict(lumi.os.environ, {
+            "LUMI_PROVIDER": "gemini", "LUMI_MODEL": "gemini-3.5-flash-lite", "GEMINI_API_KEY": "test-key"
+        }):
+            self.assertIsInstance(lumi.configured_provider(), lumi.GeminiProvider)
 
 
 if __name__ == "__main__":

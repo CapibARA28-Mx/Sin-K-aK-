@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from threading import Lock
 from typing import Literal, Protocol
 
+import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -70,8 +71,42 @@ class OpenAIResponsesProvider:
         return (response.output_text or "").strip()
 
 
+class GeminiProvider:
+    def __init__(self, api_key: str, model: str) -> None:
+        self.api_key = api_key
+        self.model = model
+
+    def answer(self, question: str, history: list[Turn]) -> str:
+        contents = [
+            {"role": "model" if turn.role == "assistant" else "user", "parts": [{"text": turn.content}]}
+            for turn in history
+        ]
+        contents.append({"role": "user", "parts": [{"text": question}]})
+        with httpx.Client(timeout=20.0) as client:
+            response = client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+                headers={"x-goog-api-key": self.api_key},
+                json={
+                    "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+                    "contents": contents,
+                    "generationConfig": {"maxOutputTokens": 350},
+                },
+            )
+            response.raise_for_status()
+        candidates = response.json().get("candidates", [])
+        if not candidates:
+            return ""
+        parts = candidates[0].get("content", {}).get("parts", [])
+        return "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
+
+
 def configured_provider() -> ModelProvider:
     name = os.getenv("LUMI_PROVIDER", "").strip().lower()
+    if name == "gemini":
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        model = os.getenv("LUMI_MODEL", "gemini-3.5-flash-lite").strip()
+        if api_key and model:
+            return GeminiProvider(api_key, model)
     if name == "openai":
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
         model = os.getenv("LUMI_MODEL", "").strip()

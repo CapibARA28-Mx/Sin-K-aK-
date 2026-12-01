@@ -31,7 +31,15 @@ uvicorn app.main:app --reload
 
 ## Activar Lumi
 
-Lumi conserva guías revisadas en el teléfono cuando no hay servidor. Para generar respuestas nuevas, configura un proveedor en `Backend/.env`. El adaptador inicial usa OpenAI Responses API; `gpt-6-luna` es una opción económica para respuestas breves:
+Lumi conserva guías revisadas en el teléfono cuando no hay servidor. Para generar respuestas nuevas con Gemini, crea una clave en Google AI Studio y configura `Backend/.env`:
+
+```dotenv
+LUMI_PROVIDER=gemini
+LUMI_MODEL=gemini-3.5-flash-lite
+GEMINI_API_KEY=<clave privada del proyecto>
+```
+
+También se conserva el adaptador de OpenAI como opción alternativa:
 
 ```dotenv
 LUMI_PROVIDER=openai
@@ -39,8 +47,8 @@ LUMI_MODEL=gpt-6-luna
 OPENAI_API_KEY=<clave privada del proyecto>
 ```
 
-No pongas `OPENAI_API_KEY` en `Frontend/.env` ni uses el prefijo `EXPO_PUBLIC_` para esa clave. En `Frontend/.env`, configura `EXPO_PUBLIC_LUMI_API_URL` con la dirección HTTPS pública del servidor Python, o con la dirección local accesible desde tu Android durante las pruebas. `localhost` en el teléfono apunta al teléfono, no a la computadora. La API verifica la sesión de Supabase antes de llamar al modelo, aplica un límite básico por usuario en esta instancia y no guarda la conversación en el servidor. Antes de desplegar varias instancias, sustituye ese límite por uno compartido. No consulta automáticamente datos de Salud ni contactos.
+No pongas `GEMINI_API_KEY` ni `OPENAI_API_KEY` en `Frontend/.env` ni uses el prefijo `EXPO_PUBLIC_` para esas claves. En `Frontend/.env`, configura `EXPO_PUBLIC_LUMI_API_URL` con la dirección HTTPS pública del servidor Python, o con la dirección local accesible desde tu Android durante las pruebas. `localhost` en el teléfono apunta al teléfono, no a la computadora. La API verifica la sesión de Supabase antes de llamar al modelo, aplica un límite básico por usuario en esta instancia y no guarda la conversación en el servidor. Antes de desplegar varias instancias, sustituye ese límite por uno compartido. No consulta automáticamente datos de Salud ni contactos.
 
-Si todavía no eligieron proveedor, deja esas tres variables vacías. La pantalla indica cuándo muestra una guía local y cuándo obtuvo respuesta del modelo. Para probar desde un celular, inicia el servidor con `uvicorn app.main:app --host 0.0.0.0 --reload` y usa una URL accesible desde el teléfono. Python 3.12 y las dependencias del backend ya están instalados en este equipo; el entorno virtual local es `Backend/.venv` y no entra en Git.
+La pantalla indica cuándo muestra una guía local y cuándo obtuvo respuesta del modelo. Para probar desde un celular, inicia el servidor con `uvicorn app.main:app --host 0.0.0.0 --reload` y usa una URL accesible desde el teléfono. El celular y la computadora deben estar en la misma red para usar una dirección local. Python 3.12 y las dependencias del backend ya están instalados en este equipo; el entorno virtual local es `Backend/.venv` y no entra en Git.
 
 El backend Python no necesita estar encendido para sincronizar los tres módulos: el cliente móvil usa su sesión de Supabase Auth y las políticas de seguridad a nivel de fila. Los datos se guardan también por cuenta en el teléfono para poder consultarlos sin conexión mientras la sesión esté disponible; los cambios pendientes se envían cuando vuelve la conexión. Lumi sí necesita el servidor Python y un proveedor configurado para generar respuestas nuevas. La IA predictiva todavía no está implementada.
