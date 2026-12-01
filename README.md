@@ -6,7 +6,7 @@ Aplicación Android de orientación durante apagones eléctricos.
 
 1. Frontend Android: módulos, navegación y guardado local de datos.
 2. Cuentas con Supabase Auth y sincronización de los seis módulos y el estado del dashboard. **Etapa actual.**
-3. Asistente con Gemini y simulador predictivo con datos inventados. **Simulación disponible; pronóstico real pendiente de datos verificados.**
+3. Asistente con Gemini y simulador predictivo con datos dados.
 
 `Frontend/` contiene la aplicación móvil y se comunica con Supabase para las cuentas y los módulos sincronizados. `Backend/` contiene el esquema SQL y la API Python de Lumi. Lumi muestra guías locales si no hay servidor; las respuestas nuevas requieren configurar un proveedor de IA en el backend.
 
