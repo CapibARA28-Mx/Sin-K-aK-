@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import type { Session } from '@supabase/supabase-js';
 import { BrandLogo } from '../components/BrandLogo';
 import { LumiFloatingBubble } from '../components/LumiFloatingBubble';
 import { OutageStatusBanner } from '../components/OutageStatusBanner';
@@ -11,18 +12,65 @@ import { type TrackedModuleId } from '../features/dashboard/components/ModuleRin
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
 import { AsistenteScreen } from '../features/asistente/AsistenteScreen';
+import { AuthScreen } from '../features/auth/AuthScreen';
 import { SaludScreen } from '../features/salud/SaludScreen';
 import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
 import { theme } from '../theme';
-import { PrototypeProvider } from '../state/PrototypeContext';
+import { PrototypeProvider, usePrototypeData } from '../state/PrototypeContext';
+import { supabase } from '../services/supabase';
 import { initialReviewedModules } from '../state/appData';
 import { usePersistedAppData } from '../state/usePersistedAppData';
 import type { ModuleId } from '../types/module';
 
 export default function App() {
-  const { data, setData, loaded, loadError, retryLoad } = usePersistedAppData();
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) { setSession(data.session); setAuthReady(true); }
+    }).catch(() => { if (active) setAuthReady(true); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
+      if (active) { setSession(next); setAuthReady(true); }
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+
+  return <SafeAreaProvider>
+    {!authReady ? <View style={styles.loading}><ActivityIndicator color={theme.colors.surface} /></View>
+      : session ? <SignedInApp key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} />
+        : <AuthScreen />}
+  </SafeAreaProvider>;
+}
+
+function SyncStatus({ importPreviousData }: { importPreviousData: () => Promise<boolean> }) {
+  const { syncError, syncNow, legacyAvailable, importLegacy } = usePrototypeData();
+  function confirmImport() {
+    Alert.alert('Importar datos de este teléfono', 'Se copiarán los contactos, fichas de salud, recursos y otros datos guardados antes de iniciar sesión a esta cuenta. Comprueba que sea tu cuenta.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Importar', onPress: () => { void (async () => {
+        const appDataOk = await importPreviousData();
+        if (!appDataOk) {
+          Alert.alert('No se pudo importar', 'Los datos anteriores permanecen en el teléfono. Inténtalo de nuevo.');
+          return;
+        }
+        const modulesOk = await importLegacy();
+        if (!modulesOk) Alert.alert('Importación incompleta', 'Los datos anteriores permanecen en el teléfono. Inténtalo de nuevo.');
+      })(); } }
+    ]);
+  }
+  if (!syncError && !legacyAvailable) return null;
+  return <View style={styles.syncBanner}>
+    {syncError && <Pressable accessibilityRole="button" onPress={() => { void syncNow(); }}><Text style={styles.syncText}>Sincronización pendiente. Revisa internet y la migración de Supabase; toca para reintentar.</Text></Pressable>}
+    {legacyAvailable && <Pressable accessibilityRole="button" onPress={confirmImport}><Text style={styles.syncText}>Hay datos anteriores en este teléfono. Toca para importarlos a tu cuenta.</Text></Pressable>}
+  </View>;
+}
+
+function SignedInApp({ userId, email }: { userId: string; email: string }) {
+  const { data, setData, loaded, loadError, retryLoad, importPreviousData } = usePersistedAppData(userId);
   const { mode, reviewedModules, foodItems, reportForm } = data;
   const outageStartedAt = useMemo(
     () => data.outageStartedAt ? new Date(data.outageStartedAt) : null,
@@ -100,8 +148,7 @@ export default function App() {
   }, [screen, sidebarOpen]);
 
   return (
-    <SafeAreaProvider>
-      <PrototypeProvider>
+      <PrototypeProvider userId={userId}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle="light-content" />
         {!loaded ? (
@@ -134,6 +181,9 @@ export default function App() {
               <Text style={styles.subtitle} numberOfLines={1}>Preparación ante apagones</Text>
             </View>
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Cerrar sesión de ${email}`} onPress={() => { void supabase.auth.signOut(); }} style={styles.signOut}>
+            <Text style={styles.signOutText}>Salir</Text>
+          </Pressable>
         </View>
         <OutageStatusBanner
           mode={mode}
@@ -143,6 +193,7 @@ export default function App() {
           onToggleMode={handleToggleMode}
           onNavigate={onNavigate}
         />
+        <SyncStatus importPreviousData={importPreviousData} />
         <ScrollView key={screen} style={styles.scroll} contentContainerStyle={styles.content}>
           {screen === 'dashboard' && (
             <DashboardScreen
@@ -187,7 +238,6 @@ export default function App() {
         </>}
       </SafeAreaView>
       </PrototypeProvider>
-    </SafeAreaProvider>
   );
 }
 
@@ -196,6 +246,10 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   loadingText: { color: theme.colors.surface, fontSize: theme.typography.body, marginTop: theme.spacing.md, textAlign: 'center' },
   retryButton: { marginTop: theme.spacing.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.surface, borderRadius: theme.radius.sm },
+  syncBanner: { backgroundColor: theme.colors.lavender, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, gap: theme.spacing.xs },
+  syncText: { color: theme.colors.navy, fontSize: theme.typography.caption, fontWeight: '600' },
+  signOut: { padding: theme.spacing.sm },
+  signOutText: { color: theme.colors.surface, fontSize: theme.typography.caption, fontWeight: '700' },
   scroll: { backgroundColor: theme.colors.background },
   header: {
     backgroundColor: theme.colors.navy,
