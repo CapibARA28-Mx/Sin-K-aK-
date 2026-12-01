@@ -8,7 +8,7 @@ Aplicación Android de orientación durante apagones eléctricos.
 2. Cuentas con Supabase Auth y sincronización de Salud, Seguridad y Comunicación. **Etapa actual.**
 3. IA predictiva y asistente con un modelo de IA.
 
-`Frontend/` contiene la aplicación móvil y se comunica con Supabase para las cuentas y los tres módulos sincronizados. `Backend/` contiene el esquema SQL y una API Python inicial para futuras funciones. El asistente Lumi actual ofrece respuestas basadas en guías escritas en la app; todavía no usa un modelo de IA.
+`Frontend/` contiene la aplicación móvil y se comunica con Supabase para las cuentas y los tres módulos sincronizados. `Backend/` contiene el esquema SQL y la API Python de Lumi. Lumi muestra guías locales si no hay servidor; las respuestas nuevas requieren configurar un proveedor de IA en el backend.
 
 ## Ejecutar el frontend
 
@@ -34,7 +34,7 @@ El tema visual está en `Frontend/src/theme/`. Sus colores se extrajeron de la v
 - **Seguridad:** recomendaciones para antes, durante y después de un apagón, más un plan de preparación.
 - **Alimentos:** inventario, prioridades de revisión y guía para cortes de energía. La búsqueda opcional en Open Food Facts requiere internet.
 - **Reportes:** borrador y resumen para comunicar una falla a CFE; permite copiar datos y abrir canales externos, pero no envía reportes automáticamente.
-- **Lumi:** acceso a orientación breve basada en respuestas predefinidas dentro de la app.
+- **Lumi:** preguntas abiertas mediante la API Python cuando hay un proveedor de IA configurado; guías revisadas disponibles como alternativa local.
 
 ## Datos y sincronización
 

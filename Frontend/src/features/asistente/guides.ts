@@ -1,6 +1,6 @@
 import type { ModuleId } from '../../types/module';
 
-export type GuideId = 'apagón' | 'peligro' | 'salud' | 'comunicación';
+export type GuideId = 'apagón' | 'peligro' | 'salud' | 'comunicación' | 'alimentos' | 'reportes';
 export type Guide = {
   id: GuideId;
   question: string;
@@ -40,6 +40,20 @@ export const guides: Guide[] = [
     answer: 'Abre Comunicación, elige un contacto guardado en la aplicación y prepara un mensaje breve con tu situación y ubicación. Confirma el destinatario antes de enviarlo.',
     module: 'comunicacion',
     moduleLabel: 'Abrir Comunicación'
+  },
+  {
+    id: 'alimentos',
+    question: '¿Qué hago con los alimentos del refrigerador?',
+    answer: 'Mantén cerradas las puertas del refrigerador y congelador. Revisa cuánto tiempo llevan sin energía y consulta Alimentos para priorizar los perecederos. Si dudas de la seguridad de un alimento, deséchalo.',
+    module: 'alimentos',
+    moduleLabel: 'Abrir Alimentos'
+  },
+  {
+    id: 'reportes',
+    question: '¿Cómo reporto la falla a CFE?',
+    answer: 'Prepara tu número de servicio, ubicación, hora de inicio y una descripción de la falla. En México puedes reportar una falla del suministro a CFE al 071. El módulo Reportes te ayuda a ordenar esos datos.',
+    module: 'reportes',
+    moduleLabel: 'Abrir Reportes'
   }
 ];
 
@@ -48,6 +62,8 @@ export function findGuide(question: string): Guide | undefined {
   if (/chispa|humo|fuego|cable|quemad/.test(text)) return guides[1];
   if (/equipo medico|medicamento|salud|respirador|oxigeno/.test(text)) return guides[2];
   if (/familia|contacto|mensaje|avisar|whatsapp|sms|comunicar/.test(text)) return guides[3];
+  if (/alimento|refrigerador|congelador|comida|pereceder/.test(text)) return guides[4];
+  if (/cfe|reporte|reportar|folio/.test(text)) return guides[5];
   if (/luz|apagon|electricidad|corriente|suministro/.test(text)) return guides[0];
   return undefined;
 }
