@@ -16,58 +16,54 @@ import type { TrackedModuleId } from '../features/dashboard/components/ModuleRin
 
 export const EXPIRED_IMAGE_CLEANUP_DAYS = 7;
 
-const DEVICE_ID_KEY = '@sinkak/device-id/v1';
 const PROFILE_ID_KEY = '@sinkak/supabase-profile-id/v1';
 const ACTIVE_SESSION_KEY = '@sinkak/supabase-outage-session-id/v1';
 const ACTIVE_REPORT_KEY = '@sinkak/supabase-cfe-report-id/v1';
 
 let cachedProfileId: string | null = null;
+let cachedUserId: string | null = null;
 
-function generateDeviceId(): string {
-  return `device-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-async function getOrCreateDeviceId(): Promise<string> {
-  const existing = await AsyncStorage.getItem(DEVICE_ID_KEY);
-  if (existing) return existing;
-  const created = generateDeviceId();
-  await AsyncStorage.setItem(DEVICE_ID_KEY, created);
-  return created;
+export async function resetSupabaseProfileCache(): Promise<void> {
+  cachedProfileId = null;
+  cachedUserId = null;
+  await AsyncStorage.multiRemove([PROFILE_ID_KEY, ACTIVE_SESSION_KEY, ACTIVE_REPORT_KEY]);
 }
 
 export async function ensureSupabaseHomeProfile(): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) return null;
-  if (cachedProfileId) return cachedProfileId;
 
   try {
-    const savedProfileId = await AsyncStorage.getItem(PROFILE_ID_KEY);
-    if (savedProfileId) {
-      cachedProfileId = savedProfileId;
-      return savedProfileId;
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
+    if (!userId) return null;
+
+    if (cachedProfileId && cachedUserId === userId) {
+      return cachedProfileId;
     }
 
-    const deviceId = await getOrCreateDeviceId();
     const { data: existing, error: fetchError } = await supabase
       .from('home_profiles')
       .select('id')
-      .eq('device_id', deviceId)
+      .eq('user_id', userId)
       .maybeSingle();
 
     if (!fetchError && existing?.id) {
-      cachedProfileId = existing.id as string;
+      cachedProfileId = String(existing.id);
+      cachedUserId = userId;
       await AsyncStorage.setItem(PROFILE_ID_KEY, cachedProfileId);
       return cachedProfileId;
     }
 
     const { data: created, error: insertError } = await supabase
       .from('home_profiles')
-      .insert({ device_id: deviceId })
+      .insert({ user_id: userId })
       .select('id')
       .single();
 
     if (insertError || !created?.id) return null;
 
-    cachedProfileId = created.id as string;
+    cachedProfileId = String(created.id);
+    cachedUserId = userId;
     await AsyncStorage.setItem(PROFILE_ID_KEY, cachedProfileId);
     return cachedProfileId;
   } catch {

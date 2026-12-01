@@ -75,6 +75,12 @@ export async function uploadImageToBucket(
     throw new Error('Supabase no está configurado en .env');
   }
 
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData.user?.id;
+  if (!userId) {
+    throw new Error('Inicia sesión en Cuenta para subir imágenes a la nube.');
+  }
+
   // Convierte cualquier formato (.jpg, .heic, etc.) a PNG estándar con base64 directo (100% compatible con Android/Hermes).
   const manipulated = await ImageManipulator.manipulateAsync(
     localUri,
@@ -91,7 +97,10 @@ export async function uploadImageToBucket(
   }
 
   const arrayBuffer = base64ToArrayBuffer(manipulated.base64);
-  const finalPath = storagePath.replace(/\.[a-z0-9]+$/i, '.png');
+  const normalizedPath = storagePath.replace(/^\/+/, '').replace(/\.[a-z0-9]+$/i, '.png');
+  const finalPath = normalizedPath.startsWith(`${userId}/`)
+    ? normalizedPath
+    : `${userId}/${normalizedPath}`;
 
   const { error } = await supabase.storage
     .from(FOOD_IMAGES_BUCKET)

@@ -6,7 +6,10 @@ import {
   uploadImageToBucket
 } from '../lib/supabase';
 import { defaultUserProfile, type UserProfile } from '../mocks/userProfile';
-import { ensureSupabaseHomeProfile } from './supabaseSync';
+import {
+  ensureSupabaseHomeProfile,
+  resetSupabaseProfileCache
+} from './supabaseSync';
 
 const USER_PROFILE_STORAGE_KEY = '@sinkak/user-profile/v1';
 
@@ -91,6 +94,7 @@ export async function signInWithEmail(
   }
   const user =
     data.user?.id && data.user.email ? { id: data.user.id, email: data.user.email } : null;
+  await resetSupabaseProfileCache();
   return { ok: true, message: 'Sesión iniciada correctamente.', user };
 }
 
@@ -128,6 +132,7 @@ export async function signOutAccount(): Promise<AuthActionResult> {
   if (error) {
     return { ok: false, message: error.message };
   }
+  await resetSupabaseProfileCache();
   return { ok: true, message: 'Sesión cerrada correctamente.' };
 }
 
