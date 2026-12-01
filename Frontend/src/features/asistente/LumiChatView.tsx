@@ -118,7 +118,7 @@ export function LumiChatView({
           g.moduleLabel.toLowerCase().includes(normalizedDraft)
       )
     : guides;
-  const visibleSuggestions = (filteredGuides.length > 0 ? filteredGuides : guides).slice(0, 3);
+  const visibleSuggestions = filteredGuides.length > 0 ? filteredGuides : guides;
 
   async function ask(question: string) {
     const text = question.trim();
@@ -328,21 +328,27 @@ export function LumiChatView({
               <Text style={styles.hideSuggestionsText}>Ocultar</Text>
             </Pressable>
           </View>
-          {visibleSuggestions.map(guide => (
-            <Pressable
-              key={guide.id}
-              accessibilityRole="button"
-              onPress={() => {
-                void ask(guide.question);
-              }}
-              style={({ pressed }) => [styles.suggestionItem, pressed && styles.pressed]}
-            >
-              <Text style={styles.suggestionText} numberOfLines={2}>
-                {guide.question}
-              </Text>
-              <Ionicons name="arrow-up-circle-outline" size={18} color={theme.colors.warning} />
-            </Pressable>
-          ))}
+          <ScrollView
+            style={styles.suggestionsScroll}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+          >
+            {visibleSuggestions.map(guide => (
+              <Pressable
+                key={guide.id}
+                accessibilityRole="button"
+                onPress={() => {
+                  void ask(guide.question);
+                }}
+                style={({ pressed }) => [styles.suggestionItem, pressed && styles.pressed]}
+              >
+                <Text style={styles.suggestionText} numberOfLines={2}>
+                  {guide.question}
+                </Text>
+                <Ionicons name="arrow-up-circle-outline" size={18} color={theme.colors.warning} />
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
       )}
 
@@ -599,6 +605,9 @@ const styles = StyleSheet.create({
     borderTopColor: theme.colors.navyBorder,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm
+  },
+  suggestionsScroll: {
+    maxHeight: 190
   },
   suggestionsHeader: {
     flexDirection: 'row',
