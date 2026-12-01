@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '../components/BrandLogo';
 import { LumiFloatingBubble } from '../components/LumiFloatingBubble';
@@ -7,6 +8,7 @@ import { OutageStatusBanner } from '../components/OutageStatusBanner';
 import { Sidebar } from '../components/Sidebar';
 import { AlimentosScreen } from '../features/alimentos/AlimentosScreen';
 import { ComunicacionScreen } from '../features/comunicacion/ComunicacionScreen';
+import { CuentaScreen } from '../features/cuenta/CuentaScreen';
 import { type TrackedModuleId } from '../features/dashboard/components/ModuleRingsSection';
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 import { ReportesScreen } from '../features/reportes/ReportesScreen';
@@ -16,6 +18,16 @@ import { SeguridadScreen } from '../features/seguridad/SeguridadScreen';
 import { deleteImageFromBucket } from '../lib/supabase';
 import type { HouseholdFoodItem } from '../mocks/alimentos';
 import type { OutageReportForm } from '../mocks/reportes';
+import { defaultUserProfile, type UserProfile } from '../mocks/userProfile';
+import {
+  getCurrentAuthUser,
+  loadLocalUserProfile,
+  loadRemoteProfileForUser,
+  saveLocalUserProfile,
+  subscribeAuthChanges,
+  syncUserProfileToSupabase,
+  type AuthUserSummary
+} from '../services/accountService';
 import { cleanupLongExpiredFoodImages } from '../services/supabaseSync';
 import { theme } from '../theme';
 import { PrototypeProvider } from '../state/PrototypeContext';
@@ -33,7 +45,45 @@ export default function App() {
   const [screen, setScreen] = useState<ModuleId>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [userProfile, setUserProfile] = useState<UserProfile>(defaultUserProfile);
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
   const expiredCleanupRan = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void loadLocalUserProfile().then(saved => {
+      if (active) setUserProfile(saved);
+    });
+    void getCurrentAuthUser().then(user => {
+      if (active) setAuthUser(user);
+    });
+    const unsubscribe = subscribeAuthChanges(user => {
+      if (active) setAuthUser(user);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const handleAuthChanged = (nextUser: AuthUserSummary | null) => {
+    setAuthUser(nextUser);
+    if (!nextUser) return;
+    void loadRemoteProfileForUser(nextUser).then(remote => {
+      if (remote && remote.perfilConfigurado) {
+        setUserProfile(remote);
+        void saveLocalUserProfile(remote);
+      } else {
+        void syncUserProfileToSupabase(userProfile, nextUser);
+      }
+    });
+  };
+
+  const handleSaveProfile = async (next: UserProfile) => {
+    setUserProfile(next);
+    await saveLocalUserProfile(next);
+    void syncUserProfileToSupabase(next, authUser);
+  };
 
   const handleAddFoodItem = (newItem: HouseholdFoodItem) => {
     setData(prev => ({ ...prev, foodItems: [newItem, ...prev.foodItems] }));
@@ -76,7 +126,7 @@ export default function App() {
   const onNavigate = (next: ModuleId) => {
     setScreen(next);
     setSidebarOpen(false);
-    if (next !== 'dashboard' && next !== 'asistente') {
+    if (next !== 'dashboard' && next !== 'asistente' && next !== 'cuenta') {
       setData(prev => ({ ...prev, reviewedModules: { ...prev.reviewedModules, [next]: true } }));
     }
   };
@@ -156,6 +206,19 @@ export default function App() {
               <Text style={styles.subtitle} numberOfLines={1}>Preparación ante apagones</Text>
             </View>
           </View>
+          <Pressable
+            onPress={() => onNavigate('cuenta')}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir cuenta y perfil"
+            style={[styles.profileBtn, screen === 'cuenta' && styles.profileBtnActive]}
+          >
+            {userProfile.avatarUrl ? (
+              <Image source={{ uri: userProfile.avatarUrl }} style={styles.profileAvatar} />
+            ) : (
+              <Ionicons name="person" size={20} color={theme.colors.lavender} />
+            )}
+            {authUser && <View style={styles.sessionDot} />}
+          </Pressable>
         </View>
         <OutageStatusBanner
           mode={mode}
@@ -181,6 +244,15 @@ export default function App() {
           {screen === 'seguridad' && <SeguridadScreen onBack={onBack} />}
           {screen === 'comunicacion' && <ComunicacionScreen onBack={onBack} />}
           {screen === 'asistente' && <AsistenteScreen onBack={onBack} onNavigate={onNavigate} />}
+          {screen === 'cuenta' && (
+            <CuentaScreen
+              onBack={onBack}
+              profile={userProfile}
+              authUser={authUser}
+              onAuthChanged={handleAuthChanged}
+              onSaveProfile={handleSaveProfile}
+            />
+          )}
           {screen === 'alimentos' && (
             <AlimentosScreen
               onBack={onBack}
@@ -199,6 +271,7 @@ export default function App() {
               elapsedSeconds={elapsedSeconds}
               savedForm={reportForm}
               onChangeSavedForm={handleChangeReportForm}
+              userProfile={userProfile}
             />
           )}
         </ScrollView>
@@ -233,7 +306,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: theme.spacing.sm
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, flexShrink: 1 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, flex: 1 },
   brandText: { flexShrink: 1 },
   menuIcon: { color: theme.colors.surface, fontSize: 24 },
   brand: { color: theme.colors.surface, fontSize: theme.typography.section, fontWeight: '700' },
@@ -241,6 +314,37 @@ const styles = StyleSheet.create({
     color: theme.colors.lavenderStrong,
     fontSize: theme.typography.caption,
     marginTop: theme.spacing.xs
+  },
+  profileBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.navySelected,
+    borderWidth: 1.5,
+    borderColor: theme.colors.navyBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: theme.spacing.sm,
+    position: 'relative'
+  },
+  profileBtnActive: {
+    borderColor: theme.colors.warning
+  },
+  profileAvatar: {
+    width: 37,
+    height: 37,
+    borderRadius: 19
+  },
+  sessionDot: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: theme.colors.priorityLow,
+    borderWidth: 2,
+    borderColor: theme.colors.navy
   },
   content: { padding: theme.spacing.lg, paddingBottom: 96 }
 });

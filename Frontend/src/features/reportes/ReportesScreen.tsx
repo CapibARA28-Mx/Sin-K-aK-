@@ -6,6 +6,7 @@ import {
   createInitialReportForm,
   type OutageReportForm
 } from '../../mocks/reportes';
+import type { UserProfile } from '../../mocks/userProfile';
 import { theme } from '../../theme';
 import {
   formatDateDDMMYYYY,
@@ -24,6 +25,7 @@ type Props = {
   elapsedSeconds?: number;
   savedForm: OutageReportForm | null;
   onChangeSavedForm: (form: OutageReportForm) => void;
+  userProfile?: UserProfile;
 };
 
 export function ReportesScreen({
@@ -31,10 +33,11 @@ export function ReportesScreen({
   outageStartedAt = null,
   elapsedSeconds = 0,
   savedForm,
-  onChangeSavedForm
+  onChangeSavedForm,
+  userProfile
 }: Props) {
   const [activeTab, setActiveTab] = useState<ReportesTab>('formulario');
-  const form = savedForm ?? createInitialReportForm(undefined, outageStartedAt, elapsedSeconds);
+  const form = savedForm ?? createInitialReportForm(userProfile, outageStartedAt, elapsedSeconds);
 
   const handleChangeField = <K extends keyof OutageReportForm>(
     field: K,
@@ -44,7 +47,7 @@ export function ReportesScreen({
   };
 
   const handleReset = () => {
-    onChangeSavedForm(createInitialReportForm(undefined, outageStartedAt, elapsedSeconds));
+    onChangeSavedForm(createInitialReportForm(userProfile, outageStartedAt, elapsedSeconds));
   };
 
   const handleSyncOutageTimer = () => {
