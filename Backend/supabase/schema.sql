@@ -26,6 +26,7 @@ create table if not exists public.home_profiles (
   device_id text unique,
   user_id uuid references auth.users(id) on delete cascade,
   titular text not null default '',
+  avatar_url text,
   numero_servicio_rpu text not null default '',
   direccion_completa text not null default '',
   referencia_visual text not null default '',
@@ -299,3 +300,6 @@ drop policy if exists "Acceso sin auth safety_items" on public.safety_items;
 create policy "Acceso sin auth safety_items"
   on public.safety_items for all
   using (true) with check (true);
+
+-- Migración incremental segura si la tabla home_profiles ya existía:
+alter table public.home_profiles add column if not exists avatar_url text;
