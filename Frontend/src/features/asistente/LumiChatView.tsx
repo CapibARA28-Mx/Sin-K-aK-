@@ -120,6 +120,23 @@ export function LumiChatView({
     : guides;
   const visibleSuggestions = filteredGuides.length > 0 ? filteredGuides : guides;
 
+  function answerFromPreloadedGuide(guide: Guide) {
+    if (busyRef.current) return;
+    setDraft('');
+    setSuggestionsOpen(false);
+    Keyboard.dismiss();
+    setExchanges(current => [
+      {
+        id: newId(),
+        question: guide.question,
+        guide,
+        answer: guide.answer,
+        source: 'guide'
+      },
+      ...current
+    ]);
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busyRef.current) return;
@@ -127,7 +144,23 @@ export function LumiChatView({
     const currentNow = Date.now();
     const activeWindow = sentTimestamps.filter(ts => currentNow - ts < RATE_WINDOW_MS);
     if (activeWindow.length >= MAX_MESSAGES_PER_WINDOW) {
+      const waitSeconds = Math.max(
+        1,
+        Math.ceil((RATE_WINDOW_MS - (currentNow - activeWindow[0])) / 1000)
+      );
       setNowMs(currentNow);
+      setDraft('');
+      setSuggestionsOpen(false);
+      Keyboard.dismiss();
+      setExchanges(current => [
+        {
+          id: newId(),
+          question: text,
+          answer: `Ya no tienes preguntas disponibles por ahora. Espera ${formatResetClock(waitSeconds)} para volver a preguntarle a Lumi. Mientras tanto, puedes usar las preguntas frecuentes sin límite.`,
+          source: 'unavailable'
+        },
+        ...current
+      ]);
       return;
     }
 
@@ -200,13 +233,11 @@ export function LumiChatView({
     ? Math.max(250, Math.min(420, height * 0.46))
     : Math.max(280, Math.min(420, height * 0.45));
 
-  const canSend = Boolean(draft.trim()) && !busy && !isRateLimited;
+  const canSend = Boolean(draft.trim()) && !busy;
 
   const subtitleText = busy
     ? `Lumi está pensando${'.'.repeat(thinkingDots)}`
-    : recentTimestamps.length > 0
-      ? `${remainingMessages} mensajes disponibles · Restablece en ${resetClockLabel}`
-      : `${MAX_MESSAGES_PER_WINDOW} mensajes disponibles`;
+    : `${remainingMessages} mensajes disponibles`;
 
   return (
     <View style={styles.container}>
@@ -337,9 +368,7 @@ export function LumiChatView({
               <Pressable
                 key={guide.id}
                 accessibilityRole="button"
-                onPress={() => {
-                  void ask(guide.question);
-                }}
+                onPress={() => answerFromPreloadedGuide(guide)}
                 style={({ pressed }) => [styles.suggestionItem, pressed && styles.pressed]}
               >
                 <Text style={styles.suggestionText} numberOfLines={2}>
@@ -353,15 +382,6 @@ export function LumiChatView({
       )}
 
       <View style={styles.composer}>
-        {isRateLimited && (
-          <View style={styles.limitBanner}>
-            <Ionicons name="time-outline" size={16} color={theme.colors.warning} />
-            <Text style={styles.limitBannerText}>
-              Sin mensajes disponibles. Se restablecerán en {resetClockLabel}.
-            </Text>
-          </View>
-        )}
-
         <View style={styles.composerRow}>
           <TextInput
             ref={inputRef}
@@ -377,7 +397,7 @@ export function LumiChatView({
             onSubmitEditing={() => {
               if (canSend) void ask(draft);
             }}
-            editable={!busy && !isRateLimited}
+            editable={!busy}
             placeholder={
               busy
                 ? 'Esperando respuesta de Lumi…'
