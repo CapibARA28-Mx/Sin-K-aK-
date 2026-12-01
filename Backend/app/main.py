@@ -4,9 +4,11 @@ from fastapi import FastAPI, HTTPException
 
 from .supabase_client import get_public_client
 from .lumi import router as lumi_router
+from .predictive import router as predictive_router
 
 app = FastAPI(title="Sin K'ak' API", version="0.1.0")
 app.include_router(lumi_router)
+app.include_router(predictive_router)
 
 
 @app.get("/health")

@@ -11,7 +11,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from .supabase_client import get_public_client
+from .auth import verified_user_id
 
 router = APIRouter(prefix="/api/lumi", tags=["Lumi"])
 
@@ -129,22 +129,6 @@ def check_limit(user_id: str) -> None:
         if len(recent) >= 6:
             raise HTTPException(status_code=429, detail="Espera un momento antes de volver a preguntar.")
         recent.append(now)
-
-
-def verified_user_id(authorization: str | None) -> str:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Inicia sesión para usar Lumi.")
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="Inicia sesión para usar Lumi.")
-    try:
-        response = get_public_client().auth.get_user(token)
-        user = response.user
-    except Exception as error:
-        raise HTTPException(status_code=401, detail="La sesión no es válida. Inicia sesión de nuevo.") from error
-    if not user:
-        raise HTTPException(status_code=401, detail="La sesión no es válida. Inicia sesión de nuevo.")
-    return user.id
 
 
 @router.post("/chat", response_model=ChatResponse)
