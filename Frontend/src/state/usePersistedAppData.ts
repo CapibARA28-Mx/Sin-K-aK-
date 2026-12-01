@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  syncCfeReportToSupabase,
+  syncHouseholdFoodsToSupabase,
+  syncOutageStateToSupabase
+} from '../services/supabaseSync';
 import { initialAppData, parseStoredAppData, type AppData } from './appData';
 
 const STORAGE_KEY = '@sinkak/app-data/v1';
@@ -38,6 +43,14 @@ export function usePersistedAppData(): {
     const operation = saveQueue.current.then(() => AsyncStorage.setItem(STORAGE_KEY, serialized));
     saveQueue.current = operation.catch(() => {});
     operation.catch(() => Alert.alert('No se pudo guardar', 'Los cambios podrían perderse al cerrar la app.'));
+
+    const syncTimer = setTimeout(() => {
+      void syncOutageStateToSupabase(data.outageStartedAt, data.reviewedModules);
+      void syncHouseholdFoodsToSupabase(data.foodItems);
+      void syncCfeReportToSupabase(data.reportForm);
+    }, 800);
+
+    return () => clearTimeout(syncTimer);
   }, [data, loaded]);
 
   return {

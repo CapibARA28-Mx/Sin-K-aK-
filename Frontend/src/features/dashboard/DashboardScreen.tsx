@@ -4,6 +4,7 @@ import {
   dashboardStatusMap,
   type HomeStatusMode
 } from '../../mocks/dashboard';
+import type { UserProfile } from '../../mocks/userProfile';
 import { theme } from '../../theme';
 import type { ModuleId } from '../../types/module';
 import {
@@ -20,6 +21,7 @@ type Props = {
   reviewedModules: Record<TrackedModuleId, boolean>;
   onToggleReviewed: (id: TrackedModuleId) => void;
   onToggleMode: () => void;
+  userProfile?: UserProfile;
 };
 
 export function DashboardScreen({
@@ -29,7 +31,8 @@ export function DashboardScreen({
   elapsedSeconds,
   reviewedModules,
   onToggleReviewed,
-  onToggleMode
+  onToggleMode,
+  userProfile
 }: Props) {
   const statusConfig = dashboardStatusMap[mode];
 
@@ -51,6 +54,8 @@ export function DashboardScreen({
         onToggleMode={onToggleMode}
         outageStartedAt={outageStartedAt}
         elapsedSeconds={elapsedSeconds}
+        userProfile={userProfile}
+        onOpenAccount={() => onNavigate('cuenta')}
       />
 
       <ModuleRingsSection
@@ -58,6 +63,7 @@ export function DashboardScreen({
         reviewedModules={reviewedModules}
         onToggleReviewed={onToggleReviewed}
         onNavigate={onNavigate}
+        userProfile={userProfile}
       />
     </View>
   );
