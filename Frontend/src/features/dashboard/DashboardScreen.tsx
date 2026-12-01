@@ -1,9 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BrandLogo } from '../../components/BrandLogo';
 import {
   dashboardStatusMap,
   type HomeStatusMode
 } from '../../mocks/dashboard';
+import { getMissingProfileFields, type UserProfile } from '../../mocks/userProfile';
 import { theme } from '../../theme';
 import type { ModuleId } from '../../types/module';
 import {
@@ -20,6 +22,7 @@ type Props = {
   reviewedModules: Record<TrackedModuleId, boolean>;
   onToggleReviewed: (id: TrackedModuleId) => void;
   onToggleMode: () => void;
+  userProfile?: UserProfile;
 };
 
 export function DashboardScreen({
@@ -29,9 +32,11 @@ export function DashboardScreen({
   elapsedSeconds,
   reviewedModules,
   onToggleReviewed,
-  onToggleMode
+  onToggleMode,
+  userProfile
 }: Props) {
   const statusConfig = dashboardStatusMap[mode];
+  const missingProfileFields = userProfile ? getMissingProfileFields(userProfile) : [];
 
   return (
     <View>
@@ -46,11 +51,30 @@ export function DashboardScreen({
         <Text style={styles.description}>{statusConfig.description}</Text>
       </View>
 
+      {missingProfileFields.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onNavigate('cuenta')}
+          style={({ pressed }) => [styles.profileNotice, pressed && styles.noticePressed]}
+        >
+          <View style={styles.noticeHeader}>
+            <Ionicons name="alert-circle-outline" size={18} color={theme.colors.priorityMedium} />
+            <Text style={styles.noticeTitle}>Perfil del hogar incompleto (recomendado)</Text>
+          </View>
+          <Text style={styles.noticeBody}>
+            Falta configurar: {missingProfileFields.join(', ')}. No es obligatorio, pero agilizará tus reportes a CFE si ocurre un apagón.
+          </Text>
+          <Text style={styles.noticeLink}>Completar en Mi cuenta →</Text>
+        </Pressable>
+      )}
+
       <StatusHeader
         config={statusConfig}
         onToggleMode={onToggleMode}
         outageStartedAt={outageStartedAt}
         elapsedSeconds={elapsedSeconds}
+        userProfile={userProfile}
+        onOpenAccount={() => onNavigate('cuenta')}
       />
 
       <ModuleRingsSection
@@ -86,5 +110,39 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.body,
     lineHeight: 21,
     marginTop: theme.spacing.xs
+  },
+  profileNotice: {
+    backgroundColor: theme.colors.food,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.warning,
+    marginBottom: theme.spacing.md
+  },
+  noticePressed: {
+    opacity: 0.88
+  },
+  noticeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs + 2,
+    marginBottom: theme.spacing.xs
+  },
+  noticeTitle: {
+    color: theme.colors.navy,
+    fontSize: theme.typography.caption + 2,
+    fontWeight: '700',
+    flex: 1
+  },
+  noticeBody: {
+    color: theme.colors.text,
+    fontSize: theme.typography.caption + 1,
+    lineHeight: 18
+  },
+  noticeLink: {
+    color: theme.colors.priorityMedium,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700',
+    marginTop: theme.spacing.sm
   }
 });

@@ -18,3 +18,11 @@ export const defaultUserProfile: UserProfile = {
   telefonoContacto: '',
   perfilConfigurado: false
 };
+
+export function getMissingProfileFields(profile: UserProfile): string[] {
+  const missing: string[] = [];
+  if (!profile.titular.trim()) missing.push('Titular');
+  if (!profile.numeroServicio.trim()) missing.push('Número de servicio (RPU)');
+  if (!profile.direccionCompleta.trim()) missing.push('Dirección');
+  return missing;
+}

@@ -250,6 +250,7 @@ export default function App() {
               reviewedModules={reviewedModules}
               onToggleReviewed={handleToggleReviewed}
               onToggleMode={handleToggleMode}
+              userProfile={userProfile}
             />
           )}
           {screen === 'salud' && <SaludScreen onBack={onBack} />}
