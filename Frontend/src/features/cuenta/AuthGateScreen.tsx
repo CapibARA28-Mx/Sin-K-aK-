@@ -13,13 +13,14 @@ import {
 import { ActionButton } from '../../components/ActionButton';
 import { BrandLogo } from '../../components/BrandLogo';
 import {
+  requestPasswordReset,
   signInWithEmail,
   signUpWithEmail,
   type AuthUserSummary
 } from '../../services/accountService';
 import { theme } from '../../theme';
 
-type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'register' | 'reset';
 
 type Props = {
   onAuthenticated: (user: AuthUserSummary) => void;
@@ -48,6 +49,16 @@ export function AuthGateScreen({ onAuthenticated }: Props) {
       setFeedback({ text: 'Ingresa un correo electrónico válido.', isError: true });
       return;
     }
+
+    if (mode === 'reset') {
+      setLoading(true);
+      setFeedback(null);
+      const resetRes = await requestPasswordReset(cleanEmail);
+      setLoading(false);
+      setFeedback({ text: resetRes.message, isError: !resetRes.ok });
+      return;
+    }
+
     if (password.length < 6) {
       setFeedback({
         text: 'La contraseña debe tener al menos 6 caracteres.',
@@ -125,12 +136,18 @@ export function AuthGateScreen({ onAuthenticated }: Props) {
           </View>
 
           <Text style={styles.cardHeading}>
-            {mode === 'login' ? 'Bienvenido de nuevo' : 'Crea tu cuenta familiar'}
+            {mode === 'login'
+              ? 'Bienvenido de nuevo'
+              : mode === 'register'
+                ? 'Crea tu cuenta familiar'
+                : 'Restablecer contraseña'}
           </Text>
           <Text style={styles.cardSubheading}>
             {mode === 'login'
               ? 'Valida tu cuenta para acceder a tu hogar, alimentos y reportes a CFE.'
-              : 'Regístrate para guardar tus datos y fotos de forma privada en la nube.'}
+              : mode === 'register'
+                ? 'Regístrate para guardar tus datos y fotos de forma privada en la nube.'
+                : 'Ingresa tu correo y te enviaremos un enlace para crear una nueva contraseña.'}
           </Text>
 
           <Text style={styles.label}>Correo electrónico</Text>
@@ -145,29 +162,33 @@ export function AuthGateScreen({ onAuthenticated }: Props) {
             style={styles.input}
           />
 
-          <Text style={styles.label}>Contraseña</Text>
-          <View style={styles.passwordRow}>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Mínimo 6 caracteres"
-              placeholderTextColor={theme.colors.textMuted}
-              secureTextEntry={!showPassword}
-              style={styles.passwordInput}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-              onPress={() => setShowPassword(prev => !prev)}
-              style={styles.eyeButton}
-            >
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
-                color={theme.colors.textMuted}
-              />
-            </Pressable>
-          </View>
+          {mode !== 'reset' && (
+            <>
+              <Text style={styles.label}>Contraseña</Text>
+              <View style={styles.passwordRow}>
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Mínimo 6 caracteres"
+                  placeholderTextColor={theme.colors.textMuted}
+                  secureTextEntry={!showPassword}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  onPress={() => setShowPassword(prev => !prev)}
+                  style={styles.eyeButton}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={theme.colors.textMuted}
+                  />
+                </Pressable>
+              </View>
+            </>
+          )}
 
           {mode === 'register' && (
             <>
@@ -181,6 +202,26 @@ export function AuthGateScreen({ onAuthenticated }: Props) {
                 style={styles.input}
               />
             </>
+          )}
+
+          {mode === 'login' && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => switchMode('reset')}
+              style={styles.forgotLink}
+            >
+              <Text style={styles.forgotLinkText}>¿Olvidaste tu contraseña?</Text>
+            </Pressable>
+          )}
+
+          {mode === 'reset' && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => switchMode('login')}
+              style={styles.forgotLink}
+            >
+              <Text style={styles.forgotLinkText}>← Volver a Iniciar sesión</Text>
+            </Pressable>
           )}
 
           {feedback && (
@@ -207,7 +248,9 @@ export function AuthGateScreen({ onAuthenticated }: Props) {
                 ? 'Validando...'
                 : mode === 'login'
                   ? 'Entrar a Sin K’ak’ →'
-                  : 'Crear cuenta →'
+                  : mode === 'register'
+                    ? 'Crear cuenta →'
+                    : 'Enviar enlace de recuperación →'
             }
             onPress={() => {
               void handleSubmit();
@@ -326,6 +369,16 @@ const styles = StyleSheet.create({
   eyeButton: {
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs
+  },
+  forgotLinkText: {
+    color: theme.colors.navySelected,
+    fontSize: theme.typography.caption + 1,
+    fontWeight: '700'
   },
   feedbackBox: {
     borderRadius: theme.radius.sm,
