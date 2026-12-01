@@ -9,14 +9,15 @@ import {
 } from '../services/supabaseSync';
 import { initialAppData, parseStoredAppData, type AppData } from './appData';
 
-const STORAGE_KEY = '@sinkak/app-data/v1';
+const storageKey = (userId: string) => `@sinkak/app-data/v2/${userId}`;
 
-export function usePersistedAppData(): {
+export function usePersistedAppData(userId: string): {
   data: AppData;
   setData: Dispatch<SetStateAction<AppData>>;
   loaded: boolean;
   loadError: boolean;
   retryLoad: () => void;
+  importPreviousData: () => Promise<boolean>;
 } {
   const [data, setData] = useState<AppData>(initialAppData);
   const [loaded, setLoaded] = useState(false);
@@ -26,7 +27,7 @@ export function usePersistedAppData(): {
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(STORAGE_KEY)
+    AsyncStorage.getItem(storageKey(userId))
       .then(raw => {
         if (!active) return;
         setData(parseStoredAppData(raw));
@@ -35,29 +36,28 @@ export function usePersistedAppData(): {
       })
       .catch(() => { if (active) setLoadError(true); });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [loadAttempt, userId]);
 
   useEffect(() => {
     if (!loaded) return;
     const serialized = JSON.stringify(data);
-    const operation = saveQueue.current.then(() => AsyncStorage.setItem(STORAGE_KEY, serialized));
+    const operation = saveQueue.current.then(() => AsyncStorage.setItem(storageKey(userId), serialized));
     saveQueue.current = operation.catch(() => {});
     operation.catch(() => Alert.alert('No se pudo guardar', 'Los cambios podrían perderse al cerrar la app.'));
-
-    const syncTimer = setTimeout(() => {
-      void syncOutageStateToSupabase(data.outageStartedAt, data.reviewedModules);
-      void syncHouseholdFoodsToSupabase(data.foodItems);
-      void syncCfeReportToSupabase(data.reportForm);
-    }, 800);
-
-    return () => clearTimeout(syncTimer);
-  }, [data, loaded]);
+  }, [data, loaded, userId]);
 
   return {
     data,
     setData,
     loaded,
     loadError,
-    retryLoad: () => setLoadAttempt(attempt => attempt + 1)
+    retryLoad: () => setLoadAttempt(attempt => attempt + 1),
+    importPreviousData: async () => {
+      try {
+        const raw = await AsyncStorage.getItem('@sinkak/app-data/v1');
+        if (raw !== null) setData(parseStoredAppData(raw));
+        return true;
+      } catch { return false; }
+    }
   };
 }

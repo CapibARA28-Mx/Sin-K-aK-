@@ -12,7 +12,8 @@
       ]
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      ["expo-location", { "locationWhenInUsePermission": "Sin K'ak' usa tu ubicación para consultar el clima de tu zona." }]
     ]
   }
 }

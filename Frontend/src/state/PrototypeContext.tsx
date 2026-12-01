@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { Alert } from 'react-native';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { randomUUID } from 'expo-crypto';
+import { ensureHome, readModules, writeChange } from '../services/moduleSync';
+import type { ModuleSnapshot, PendingChange } from '../services/moduleSync';
 
 export type Contact = { id: string; name: string; phone: string; relationship: string };
 export type HealthProfile = {
@@ -19,34 +22,51 @@ const initialSafetyItems: SafetyItem[] = [
   { id: 'salud', label: 'Plan de salud del hogar', location: '', ready: false },
   { id: 'encuentro', label: 'Punto de encuentro', location: '', ready: false }
 ];
+const defaultMessage = 'Hola, hubo un apagón en mi zona. Estoy bien. Te avisaré cuando tenga más información.';
+const initialSnapshot: ModuleSnapshot = {
+  contacts: [], healthProfiles: [], safetyItems: initialSafetyItems,
+  messageDraft: defaultMessage, meetingPlace: ''
+};
 
-type PrototypeData = {
-  contacts: Contact[];
+type SyncedData = ModuleSnapshot & {
   setContacts: Dispatch<SetStateAction<Contact[]>>;
   contactsLoaded: boolean;
-  messageDraft: string;
   setMessageDraft: Dispatch<SetStateAction<string>>;
-  meetingPlace: string;
   setMeetingPlace: Dispatch<SetStateAction<string>>;
-  healthProfiles: HealthProfile[];
   healthLoaded: boolean;
   healthError: boolean;
   retryHealthProfiles: () => void;
   saveHealthProfile: (profile: HealthProfile) => Promise<boolean>;
   removeHealthProfile: (id: string) => Promise<boolean>;
-  safetyItems: SafetyItem[];
   safetyLoaded: boolean;
   safetyError: boolean;
   setSafetyItems: Dispatch<SetStateAction<SafetyItem[]>>;
+  syncError: boolean;
+  syncNow: () => Promise<void>;
+  legacyAvailable: boolean;
+  importLegacy: () => Promise<boolean>;
 };
 
-const Context = createContext<PrototypeData | null>(null);
-const CONTACTS_STORAGE_KEY = '@sinkak/priority-contacts/v1';
-const HEALTH_INDEX_KEY = '@sinkak/health-index/v1';
-const SAFETY_STORAGE_KEY = '@sinkak/safety-plan/v1';
-const healthKey = (id: string) => `sinkak.health.${id.replace(/[^a-zA-Z0-9._-]/g, '')}`;
+const Context = createContext<SyncedData | null>(null);
+const localKey = (userId: string) => `@sinkak/sync/${userId}/snapshot`;
+const pendingKey = (userId: string) => `@sinkak/sync/${userId}/pending`;
+const healthIndexKey = (userId: string) => `@sinkak/sync/${userId}/health-index`;
+const healthKey = (userId: string, id: string) => `sinkak.health.v2.${userId}.${id}`;
+const importedKey = (userId: string) => `@sinkak/sync/${userId}/legacy-imported`;
 
-function isHealthProfile(item: unknown): item is HealthProfile {
+function validContact(item: unknown): item is Contact {
+  if (!item || typeof item !== 'object') return false;
+  const value = item as Record<string, unknown>;
+  return ['id', 'name', 'phone', 'relationship'].every(key => typeof value[key] === 'string');
+}
+
+function validSafety(item: unknown): item is SafetyItem {
+  if (!item || typeof item !== 'object') return false;
+  const value = item as Record<string, unknown>;
+  return ['id', 'label', 'location'].every(key => typeof value[key] === 'string') && typeof value.ready === 'boolean';
+}
+
+function validHealth(item: unknown): item is HealthProfile {
   if (!item || typeof item !== 'object') return false;
   const value = item as Record<string, unknown>;
   return ['id', 'name', 'priority', 'medications', 'equipment', 'plan', 'supportContact', 'supportPhone']
@@ -54,155 +74,255 @@ function isHealthProfile(item: unknown): item is HealthProfile {
     typeof value.equipmentReady === 'boolean' && typeof value.medicationPlanReady === 'boolean';
 }
 
-export function PrototypeProvider({ children }: { children: ReactNode }) {
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [contactsLoaded, setContactsLoaded] = useState(false);
-  const [messageDraft, setMessageDraft] = useState('Hola, hubo un apagón en mi zona. Estoy bien. Te avisaré cuando tenga más información.');
-  const [meetingPlace, setMeetingPlace] = useState('');
-  const [healthProfiles, setHealthProfiles] = useState<HealthProfile[]>([]);
-  const [healthLoaded, setHealthLoaded] = useState(false);
+async function loadHealth(userId: string): Promise<HealthProfile[]> {
+  const raw = await AsyncStorage.getItem(healthIndexKey(userId));
+  const ids: unknown = raw ? JSON.parse(raw) : [];
+  if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string')) throw new Error('Invalid health index');
+  const records = await Promise.all(ids.map(id => SecureStore.getItemAsync(healthKey(userId, id))));
+  return records.map((record, index) => {
+    const item: unknown = record ? JSON.parse(record) : null;
+    if (!validHealth(item) || item.id !== ids[index]) throw new Error('Invalid health record');
+    return item;
+  });
+}
+
+async function saveHealth(userId: string, next: HealthProfile[], previous: HealthProfile[]): Promise<void> {
+  await Promise.all(next.map(item => SecureStore.setItemAsync(healthKey(userId, item.id), JSON.stringify(item))));
+  await AsyncStorage.setItem(healthIndexKey(userId), JSON.stringify(next.map(item => item.id)));
+  await Promise.all(previous.filter(item => !next.some(entry => entry.id === item.id))
+    .map(item => SecureStore.deleteItemAsync(healthKey(userId, item.id))));
+}
+
+function changesFor<T extends { id: string }>(kind: PendingChange['kind'], before: T[], after: T[]): PendingChange[] {
+  const changes: PendingChange[] = [];
+  for (const item of after) {
+    if (JSON.stringify(before.find(old => old.id === item.id)) !== JSON.stringify(item)) {
+      changes.push({ kind, id: item.id, action: 'upsert' });
+    }
+  }
+  for (const item of before) {
+    if (!after.some(next => next.id === item.id)) changes.push({ kind, id: item.id, action: 'delete' });
+  }
+  return changes;
+}
+
+export function PrototypeProvider({ children, userId }: { children: ReactNode; userId: string }) {
+  const [snapshot, setSnapshot] = useState<ModuleSnapshot>(initialSnapshot);
+  const snapshotRef = useRef(snapshot);
+  const pendingRef = useRef<PendingChange[]>([]);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const syncBusy = useRef(false);
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [healthError, setHealthError] = useState(false);
-  const [healthLoadAttempt, setHealthLoadAttempt] = useState(0);
-  const healthRef = useRef<HealthProfile[]>([]);
-  const healthQueue = useRef<Promise<void>>(Promise.resolve());
-  const [safetyItems, setSafetyItems] = useState<SafetyItem[]>(initialSafetyItems);
-  const [safetyLoaded, setSafetyLoaded] = useState(false);
-  const [safetyError, setSafetyError] = useState(false);
-  const safetyQueue = useRef<Promise<void>>(Promise.resolve());
+  const [syncError, setSyncError] = useState(false);
+  const [legacyAvailable, setLegacyAvailable] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem(CONTACTS_STORAGE_KEY)
-      .then(value => {
-        if (!active || !value) return;
-        const saved: unknown = JSON.parse(value);
-        if (Array.isArray(saved)) {
-          setContacts(saved.filter((item): item is Contact =>
-            typeof item?.id === 'string' && typeof item?.name === 'string' &&
-            typeof item?.phone === 'string' && typeof item?.relationship === 'string'
-          ));
-        }
-      })
-      .catch(() => Alert.alert('Contactos no disponibles', 'No se pudo cargar la lista guardada en este teléfono.'))
-      .finally(() => { if (active) setContactsLoaded(true); });
-    return () => { active = false; };
-  }, []);
+  function persist(next: ModuleSnapshot, previous: ModuleSnapshot) {
+    const operation = saveQueue.current.then(async () => {
+      await AsyncStorage.setItem(localKey(userId), JSON.stringify({
+        contacts: next.contacts, safetyItems: next.safetyItems,
+        messageDraft: next.messageDraft, meetingPlace: next.meetingPlace
+      }));
+      if (next.healthProfiles !== previous.healthProfiles) {
+        await saveHealth(userId, next.healthProfiles, previous.healthProfiles);
+      }
+      await AsyncStorage.setItem(pendingKey(userId), JSON.stringify(pendingRef.current));
+    });
+    saveQueue.current = operation.catch(() => {});
+    return operation;
+  }
 
-  useEffect(() => {
-    if (!contactsLoaded) return;
-    AsyncStorage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify(contacts))
-      .catch(() => Alert.alert('No se pudo guardar', 'Los cambios en contactos podrían perderse al cerrar la app.'));
-  }, [contacts, contactsLoaded]);
+  function update(next: ModuleSnapshot, changes: PendingChange[]) {
+    const previous = snapshotRef.current;
+    snapshotRef.current = next;
+    setSnapshot(next);
+    if (changes.length) {
+      const keys = new Set(changes.map(change => `${change.kind}/${change.id}`));
+      pendingRef.current = pendingRef.current.filter(change => !keys.has(`${change.kind}/${change.id}`)).concat(changes);
+    }
+    const operation = persist(next, previous);
+    if (changes.length) scheduleSync();
+    return operation;
+  }
 
-  useEffect(() => {
-    let active = true;
-    setHealthLoaded(false);
-    setHealthError(false);
-    AsyncStorage.getItem(HEALTH_INDEX_KEY)
-      .then(async value => {
-        const ids: unknown = value ? JSON.parse(value) : [];
-        if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string') || new Set(ids).size !== ids.length) {
-          throw new Error('Invalid health index');
-        }
-        const records = await Promise.all(ids.map(id => SecureStore.getItemAsync(healthKey(id))));
-        if (!active) return;
-        const profiles = records.map((record, index) => {
-          if (!record) throw new Error('Missing health profile');
-          const item: unknown = JSON.parse(record);
-          if (!isHealthProfile(item) || item.id !== ids[index]) throw new Error('Invalid health profile');
-          return item;
-        });
-        healthRef.current = profiles;
-        setHealthProfiles(profiles);
-        setHealthLoaded(true);
-      })
-      .catch(() => { if (active) setHealthError(true); });
-    return () => { active = false; };
-  }, [healthLoadAttempt]);
+  function scheduleSync() {
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => { void syncNow(); }, 900);
+  }
 
-  async function queueHealthChange(change: () => Promise<void>): Promise<boolean> {
-    if (!healthLoaded || healthError) return false;
-    const operation = healthQueue.current.then(change);
-    healthQueue.current = operation.catch(() => {});
-    try { await operation; return true; }
-    catch {
-      Alert.alert('No se pudo guardar', 'La ficha no cambió. Inténtalo de nuevo.');
-      return false;
+  async function syncNow() {
+    if (!loaded || syncBusy.current) return;
+    syncBusy.current = true;
+    let succeeded = false;
+    try {
+      await saveQueue.current;
+      const home = await ensureHome(userId);
+      if (home.created) {
+        const defaults = snapshotRef.current.safetyItems
+          .filter(item => !pendingRef.current.some(change => change.kind === 'safety' && change.id === item.id))
+          .map(item => ({ kind: 'safety', id: item.id, action: 'upsert' } as PendingChange));
+        pendingRef.current = pendingRef.current.concat(defaults);
+        await AsyncStorage.setItem(pendingKey(userId), JSON.stringify(pendingRef.current));
+      }
+      while (pendingRef.current.length) {
+        const change = pendingRef.current[0];
+        await writeChange(home.id, change, snapshotRef.current);
+        pendingRef.current = pendingRef.current.filter(item => item !== change);
+        await AsyncStorage.setItem(pendingKey(userId), JSON.stringify(pendingRef.current));
+      }
+      const remote = await readModules(home.id);
+      if (pendingRef.current.length === 0) await update(remote, []);
+      setSyncError(false);
+      setHealthError(false);
+      succeeded = true;
+    } catch {
+      setSyncError(true);
+    } finally {
+      syncBusy.current = false;
+      if (succeeded && pendingRef.current.length) scheduleSync();
     }
   }
 
-  function saveHealthProfile(profile: HealthProfile) {
-    return queueHealthChange(async () => {
-      const current = healthRef.current;
-      const exists = current.some(item => item.id === profile.id);
-      const next = exists ? current.map(item => item.id === profile.id ? profile : item) : [...current, profile];
-      await SecureStore.setItemAsync(healthKey(profile.id), JSON.stringify(profile));
-      if (!exists) {
-        try {
-          await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(next.map(item => item.id)));
-        } catch (error) {
-          try { await SecureStore.deleteItemAsync(healthKey(profile.id)); }
-          catch { setHealthLoaded(false); setHealthError(true); }
-          throw error;
-        }
-      }
-      healthRef.current = next;
-      setHealthProfiles(next);
-    });
-  }
-
-  function removeHealthProfile(id: string) {
-    return queueHealthChange(async () => {
-      const current = healthRef.current;
-      const next = current.filter(item => item.id !== id);
-      await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(next.map(item => item.id)));
-      try {
-        await SecureStore.deleteItemAsync(healthKey(id));
-      } catch (error) {
-        try { await AsyncStorage.setItem(HEALTH_INDEX_KEY, JSON.stringify(current.map(item => item.id))); }
-        catch { setHealthLoaded(false); setHealthError(true); }
-        throw error;
-      }
-      healthRef.current = next;
-      setHealthProfiles(next);
-    });
-  }
-
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(SAFETY_STORAGE_KEY)
-      .then(value => {
-        if (!active) return;
-        if (!value) { setSafetyLoaded(true); return; }
-        const saved: unknown = JSON.parse(value);
-        if (!Array.isArray(saved)) throw new Error('Invalid safety plan');
-        const valid = saved.filter((item): item is SafetyItem =>
-          typeof item?.id === 'string' && typeof item?.label === 'string' &&
-          typeof item?.location === 'string' && typeof item?.ready === 'boolean'
-        );
-        setSafetyItems(valid);
-        setSafetyLoaded(true);
-      })
-      .catch(() => { if (active) setSafetyError(true); });
-    return () => { active = false; };
-  }, []);
+    Promise.all([
+      AsyncStorage.getItem(localKey(userId)),
+      AsyncStorage.getItem(pendingKey(userId)),
+      loadHealth(userId),
+      AsyncStorage.getItem(importedKey(userId)),
+      AsyncStorage.multiGet(['@sinkak/priority-contacts/v1', '@sinkak/health-index/v1', '@sinkak/safety-plan/v1', '@sinkak/app-data/v1'])
+    ]).then(([raw, pendingRaw, health, imported, old]) => {
+      if (!active) return;
+      const cached = raw ? JSON.parse(raw) : null;
+      const next: ModuleSnapshot = {
+        contacts: Array.isArray(cached?.contacts) ? cached.contacts.filter(validContact) : [],
+        healthProfiles: health,
+        safetyItems: Array.isArray(cached?.safetyItems) ? cached.safetyItems.filter(validSafety) : initialSafetyItems,
+        messageDraft: typeof cached?.messageDraft === 'string' ? cached.messageDraft : defaultMessage,
+        meetingPlace: typeof cached?.meetingPlace === 'string' ? cached.meetingPlace : ''
+      };
+      const savedPending: unknown = pendingRaw ? JSON.parse(pendingRaw) : [];
+      pendingRef.current = Array.isArray(savedPending) ? savedPending.filter(item =>
+        item && ['contact', 'health', 'safety', 'home'].includes(item.kind) &&
+        typeof item.id === 'string' && ['upsert', 'delete'].includes(item.action)
+      ) : [];
+      snapshotRef.current = next;
+      setSnapshot(next);
+      setLegacyAvailable(!imported && old.some(([, value]) => value !== null));
+      setLoaded(true);
+    }).catch(() => {
+      if (!active) return;
+      setHealthError(true);
+      setSyncError(true);
+      setLoaded(true);
+    });
+    return () => { active = false; if (syncTimer.current) clearTimeout(syncTimer.current); };
+  }, [userId]);
 
   useEffect(() => {
-    if (!safetyLoaded) return;
-    const serialized = JSON.stringify(safetyItems);
-    const operation = safetyQueue.current.then(() => AsyncStorage.setItem(SAFETY_STORAGE_KEY, serialized));
-    safetyQueue.current = operation.catch(() => {});
-    operation
-      .catch(() => Alert.alert('No se pudo guardar', 'El plan de seguridad podría perderse al cerrar la app.'));
-  }, [safetyItems, safetyLoaded]);
+    if (!loaded) return;
+    void syncNow();
+    const interval = setInterval(() => { void syncNow(); }, 30000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void syncNow();
+    });
+    return () => { clearInterval(interval); subscription.remove(); };
+  }, [loaded, userId]);
 
-  const value = useMemo(() => ({
-    contacts, setContacts, contactsLoaded, messageDraft, setMessageDraft, meetingPlace, setMeetingPlace,
-    healthProfiles, healthLoaded, healthError,
-    retryHealthProfiles: () => setHealthLoadAttempt(attempt => attempt + 1),
-    saveHealthProfile, removeHealthProfile,
-    safetyItems, safetyLoaded, safetyError, setSafetyItems
-  }), [contacts, contactsLoaded, messageDraft, meetingPlace, healthProfiles, healthLoaded, healthError, safetyItems, safetyLoaded, safetyError]);
+  const setContacts: Dispatch<SetStateAction<Contact[]>> = action => {
+    if (!loaded) return;
+    const before = snapshotRef.current;
+    const contacts = typeof action === 'function' ? action(before.contacts) : action;
+    void update({ ...before, contacts }, changesFor('contact', before.contacts, contacts)).catch(() => setSyncError(true));
+  };
+  const setSafetyItems: Dispatch<SetStateAction<SafetyItem[]>> = action => {
+    if (!loaded) return;
+    const before = snapshotRef.current;
+    const safetyItems = typeof action === 'function' ? action(before.safetyItems) : action;
+    void update({ ...before, safetyItems }, changesFor('safety', before.safetyItems, safetyItems)).catch(() => setSyncError(true));
+  };
+  const setMessageDraft: Dispatch<SetStateAction<string>> = action => {
+    if (!loaded) return;
+    const before = snapshotRef.current;
+    const messageDraft = typeof action === 'function' ? action(before.messageDraft) : action;
+    if (messageDraft !== before.messageDraft) void update({ ...before, messageDraft }, [{ kind: 'home', id: 'home', action: 'upsert' }]).catch(() => setSyncError(true));
+  };
+  const setMeetingPlace: Dispatch<SetStateAction<string>> = action => {
+    if (!loaded) return;
+    const before = snapshotRef.current;
+    const meetingPlace = typeof action === 'function' ? action(before.meetingPlace) : action;
+    if (meetingPlace !== before.meetingPlace) void update({ ...before, meetingPlace }, [{ kind: 'home', id: 'home', action: 'upsert' }]).catch(() => setSyncError(true));
+  };
+
+  async function saveHealthProfile(profile: HealthProfile): Promise<boolean> {
+    if (!loaded || healthError) return false;
+    const before = snapshotRef.current;
+    const healthProfiles = before.healthProfiles.some(item => item.id === profile.id)
+      ? before.healthProfiles.map(item => item.id === profile.id ? profile : item)
+      : [...before.healthProfiles, profile];
+    try {
+      await update({ ...before, healthProfiles }, [{ kind: 'health', id: profile.id, action: 'upsert' }]);
+      return true;
+    } catch { setHealthError(true); return false; }
+  }
+
+  async function removeHealthProfile(id: string): Promise<boolean> {
+    if (!loaded || healthError) return false;
+    const before = snapshotRef.current;
+    try {
+      await update({ ...before, healthProfiles: before.healthProfiles.filter(item => item.id !== id) },
+        [{ kind: 'health', id, action: 'delete' }]);
+      return true;
+    } catch { setHealthError(true); return false; }
+  }
+
+  async function importLegacy(): Promise<boolean> {
+    try {
+      const [contactsRaw, healthRaw, safetyRaw] = await Promise.all([
+        AsyncStorage.getItem('@sinkak/priority-contacts/v1'),
+        AsyncStorage.getItem('@sinkak/health-index/v1'),
+        AsyncStorage.getItem('@sinkak/safety-plan/v1')
+      ]);
+      const oldContacts: unknown = contactsRaw ? JSON.parse(contactsRaw) : [];
+      const oldHealthIds: unknown = healthRaw ? JSON.parse(healthRaw) : [];
+      const oldSafety: unknown = safetyRaw ? JSON.parse(safetyRaw) : [];
+      if (!Array.isArray(oldHealthIds) || !oldHealthIds.every(id => typeof id === 'string')) throw new Error('Invalid legacy health index');
+      const oldHealth = await Promise.all(oldHealthIds.map(id => SecureStore.getItemAsync(`sinkak.health.${id.replace(/[^a-zA-Z0-9._-]/g, '')}`)));
+      const profiles = oldHealth.map(value => value ? JSON.parse(value) as unknown : null);
+      if (profiles.some(item => !validHealth(item))) throw new Error('Invalid legacy health profile');
+      const before = snapshotRef.current;
+      const contacts = [...before.contacts];
+      if (Array.isArray(oldContacts)) for (const item of oldContacts.filter(validContact)) {
+        if (contacts.length < 5 && !contacts.some(current => current.phone === item.phone)) contacts.push({ ...item, id: newId() });
+      }
+      const healthProfiles = [...before.healthProfiles, ...(profiles as HealthProfile[]).map(item => ({ ...item, id: newId() }))];
+      const safetyItems = [...before.safetyItems];
+      if (Array.isArray(oldSafety)) for (const item of oldSafety.filter(validSafety)) {
+        const index = safetyItems.findIndex(current => current.id === item.id);
+        if (index >= 0) safetyItems[index] = item;
+        else safetyItems.push(item);
+      }
+      const next = { ...before, contacts, healthProfiles, safetyItems };
+      const changes = [
+        ...changesFor('contact', before.contacts, contacts),
+        ...changesFor('health', before.healthProfiles, healthProfiles),
+        ...changesFor('safety', before.safetyItems, safetyItems)
+      ];
+      await update(next, changes);
+      await AsyncStorage.setItem(importedKey(userId), '1');
+      setLegacyAvailable(false);
+      return true;
+    } catch { return false; }
+  }
+
+  const value = useMemo<SyncedData>(() => ({
+    ...snapshot, setContacts, contactsLoaded: loaded, setMessageDraft, setMeetingPlace,
+    healthLoaded: loaded && !healthError, healthError,
+    retryHealthProfiles: () => { void syncNow(); }, saveHealthProfile, removeHealthProfile,
+    safetyLoaded: loaded, safetyError: false, setSafetyItems,
+    syncError, syncNow, legacyAvailable, importLegacy
+  }), [snapshot, loaded, healthError, syncError, legacyAvailable]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -213,6 +333,4 @@ export function usePrototypeData() {
   return data;
 }
 
-export function newId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
+export function newId() { return randomUUID(); }

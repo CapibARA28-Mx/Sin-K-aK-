@@ -12,6 +12,7 @@ import {
   type TrackedModuleId
 } from './components/ModuleRingsSection';
 import { StatusHeader } from './components/StatusHeader';
+import { PredictiveDemoCard } from './components/PredictiveDemoCard';
 
 type Props = {
   onNavigate: (id: ModuleId) => void;
@@ -57,6 +58,8 @@ export function DashboardScreen({
         userProfile={userProfile}
         onOpenAccount={() => onNavigate('cuenta')}
       />
+
+      <PredictiveDemoCard />
 
       <ModuleRingsSection
         mode={mode}

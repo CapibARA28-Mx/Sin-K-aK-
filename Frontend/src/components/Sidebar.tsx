@@ -7,11 +7,13 @@ import { ModuleIcon } from './ModuleIcon';
 
 type Props = {
   current: ModuleId;
+  email: string;
   onClose: () => void;
   onNavigate: (screen: ModuleId) => void;
+  onSignOut: () => void;
 };
 
-export function Sidebar({ current, onClose, onNavigate }: Props) {
+export function Sidebar({ current, email, onClose, onNavigate, onSignOut }: Props) {
   const { width } = useWindowDimensions();
   const entries: Array<{ id: ModuleId; title: string }> = [
     { id: 'dashboard', title: 'Inicio' },
@@ -32,7 +34,7 @@ export function Sidebar({ current, onClose, onNavigate }: Props) {
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar menú" style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>
       </View>
       <Text style={styles.label}>MÓDULOS</Text>
-      <ScrollView>
+      <ScrollView style={styles.list}>
         {entries.map(entry => {
           const isSelected = current === entry.id;
           return <Pressable
@@ -53,7 +55,12 @@ export function Sidebar({ current, onClose, onNavigate }: Props) {
           </Pressable>;
         })}
       </ScrollView>
-      <Text style={styles.footer}>Sin K'ak' · Android</Text>
+      <View style={styles.footer}>
+        <Text style={styles.account} numberOfLines={1}>{email}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar sesión" onPress={onSignOut} style={styles.signOut}>
+          <Text style={styles.signOutText}>Cerrar sesión</Text>
+        </Pressable>
+      </View>
     </View>
   </View>;
 }
@@ -70,10 +77,14 @@ const styles = StyleSheet.create({
   close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   closeText: { color: theme.colors.surface, fontSize: 28, lineHeight: 32 },
   label: { color: theme.colors.textMuted, fontSize: theme.typography.caption, fontWeight: '700', letterSpacing: 1, marginHorizontal: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  list: { flex: 1 },
   item: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.sm, marginBottom: theme.spacing.xs },
   selected: { backgroundColor: theme.colors.navySelected },
   icon: { width: 32, alignItems: 'center', justifyContent: 'center' },
   itemText: { color: theme.colors.lavenderStrong, fontSize: theme.typography.body },
   selectedText: { color: theme.colors.surface, fontWeight: '700' },
-  footer: { color: theme.colors.textMuted, fontSize: theme.typography.caption, paddingTop: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.navyMuted }
+  footer: { paddingTop: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.navyMuted },
+  account: { color: theme.colors.lavenderStrong, fontSize: theme.typography.caption, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm },
+  signOut: { minHeight: 48, justifyContent: 'center', paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.sm },
+  signOutText: { color: theme.colors.surface, fontSize: theme.typography.body, fontWeight: '700' }
 });
