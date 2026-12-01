@@ -31,6 +31,7 @@ export type Exchange = {
 
 const MAX_MESSAGES_PER_WINDOW = 6;
 const RATE_WINDOW_MS = 5 * 60 * 1000;
+const GUIDE_COOLDOWN_MS = 3000;
 const MAX_QUESTION_CHARS = 240;
 
 function formatResetClock(totalSeconds: number): string {
@@ -60,11 +61,20 @@ export function LumiChatView({
   const [thinkingDots, setThinkingDots] = useState(1);
   const [sentTimestamps, setSentTimestamps] = useState<number[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [guideCoolingDown, setGuideCoolingDown] = useState(false);
 
   const busyRef = useRef(false);
+  const lastGuideAtRef = useRef(0);
+  const guideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const historyRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { height } = useWindowDimensions();
+
+  useEffect(() => {
+    return () => {
+      if (guideTimerRef.current) clearTimeout(guideTimerRef.current);
+    };
+  }, []);
 
   // Oculta las preguntas frecuentes automáticamente cuando el usuario cierra el teclado en Android/iOS.
   useEffect(() => {
@@ -122,6 +132,16 @@ export function LumiChatView({
 
   function answerFromPreloadedGuide(guide: Guide) {
     if (busyRef.current) return;
+    const now = Date.now();
+    if (now - lastGuideAtRef.current < GUIDE_COOLDOWN_MS) return;
+
+    lastGuideAtRef.current = now;
+    setGuideCoolingDown(true);
+    if (guideTimerRef.current) clearTimeout(guideTimerRef.current);
+    guideTimerRef.current = setTimeout(() => {
+      setGuideCoolingDown(false);
+    }, GUIDE_COOLDOWN_MS);
+
     setDraft('');
     setSuggestionsOpen(false);
     Keyboard.dismiss();
@@ -368,8 +388,13 @@ export function LumiChatView({
               <Pressable
                 key={guide.id}
                 accessibilityRole="button"
+                disabled={guideCoolingDown}
                 onPress={() => answerFromPreloadedGuide(guide)}
-                style={({ pressed }) => [styles.suggestionItem, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.suggestionItem,
+                  guideCoolingDown && styles.sendDisabled,
+                  pressed && !guideCoolingDown && styles.pressed
+                ]}
               >
                 <Text style={styles.suggestionText} numberOfLines={2}>
                   {guide.question}
